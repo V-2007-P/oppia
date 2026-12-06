@@ -1,4 +1,4 @@
-// Copyright 2025 The Oppia Authors. All Rights Reserved.
+// Copyright 2026 The Oppia Authors. All Rights Reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
  * TS.CD.02 Check their accomplishment.
  */
 
+import {test} from '@playwright/test';
 import testConstants from '../../utilities/common/test-constants';
 import {UserFactory} from '../../utilities/common/user-factory';
 import {Contributor} from '../../utilities/user/contributor';
@@ -31,27 +32,33 @@ import {TranslationSubmitter} from '../../utilities/user/translation-submitter';
 
 const ROLES = testConstants.Roles;
 
-describe('Translation Submitter', function () {
+test.describe.configure({mode: 'serial'});
+
+test.describe('Translation Submitter', function () {
   let translationSubmitter: TranslationSubmitter & Contributor & LoggedInUser;
   let curriculumAdm: CurriculumAdmin & ExplorationEditor & TopicManager;
   let translationReviewer: TranslationReviewer & Contributor & LoggedInUser;
 
-  beforeAll(async function () {
+  test.beforeAll(async function ({browser}) {
+    test.setTimeout(900000);
     // Create users.
     translationSubmitter = await UserFactory.createNewUser(
       'translator',
-      'translator@example.com'
+      'translator@example.com',
+      browser
     );
 
     curriculumAdm = await UserFactory.createNewUser(
       'curriculumAdm',
       'curriculumAdm@example.com',
+      browser,
       [ROLES.CURRICULUM_ADMIN]
     );
 
     translationReviewer = await UserFactory.createNewUser(
       'translationReviewer',
       'translationReviewer@example.com',
+      browser,
       [ROLES.TRANSLATION_REVIEWER],
       'hi'
     );
@@ -60,11 +67,11 @@ describe('Translation Submitter', function () {
     const explorationId =
       await curriculumAdm.createAndPublishExplorationWithCards('Fair Share');
 
-    await curriculumAdm.navigateToTopicAndSkillsDashboardPage();
     await curriculumAdm.createAndPublishTopic(
       'Fractions',
       'Fraction Foundations',
-      'Unit Fractions'
+      'Unit Fractions',
+      true
     );
     await curriculumAdm.createAndPublishStoryWithChapter(
       'The Picnic Problem',
@@ -107,9 +114,9 @@ describe('Translation Submitter', function () {
     );
     await translationReviewer.submitTranslationReview('accept');
     await translationReviewer.submitTranslationReview('accept');
-  }, 900000);
+  });
 
-  it('should be able to verify contribution stats', async function () {
+  test('should be able to verify contribution stats', async function () {
     // Check contribution stats.
     await translationSubmitter.navigateToTabInMyContributions(
       'Contribution Stats'
@@ -118,8 +125,7 @@ describe('Translation Submitter', function () {
       'Translation Contributions'
     );
     await translationSubmitter.expectScreenshotToMatch(
-      'translationSubmitterAccomplishment',
-      __dirname
+      'translationSubmitterAccomplishment'
     );
     await translationSubmitter.expectContributionTableToContainRow([
       null, // Date can't be compared as it will be different every time.
@@ -133,11 +139,11 @@ describe('Translation Submitter', function () {
     // and only contribution is made today.
   });
 
-  it('should be able to check badges earned', async function () {
+  test('should be able to check badges earned', async function () {
     await translationSubmitter.navigateToTabInMyContributions('Badges');
+    await translationSubmitter.selectBadgeTypeInMobileView('Translation');
     await translationSubmitter.expectScreenshotToMatch(
-      'translationSubmitterBadges',
-      __dirname
+      'translationSubmitterBadges'
     );
     await translationSubmitter.expectBadgesToContain(
       '1',
@@ -146,7 +152,7 @@ describe('Translation Submitter', function () {
     );
   });
 
-  afterAll(async function () {
+  test.afterAll(async function () {
     await UserFactory.closeAllBrowsers();
   });
 });
