@@ -45,7 +45,7 @@ const LABEL_FOR_SUBMIT_BUTTON = 'Submit and start contributing';
 const errorModalSelector = '.oppia-error-modal-window';
 
 export class BaseUser {
-  readonly page: Page;
+  page: Page;
   userHasAcceptedCookies: boolean = false;
   username: string | null = null;
   email: string | null = null;
@@ -97,7 +97,7 @@ export class BaseUser {
    * Installs a dialog handler on the page that automatically accepts known
    * browser alerts and throws on unexpected ones.
    */
-  private installPageDialogHandler(): void {
+  private installPageDialogHandler(targetPage: Page = this.page): void {
     const acceptedBrowserAlerts = [
       '',
       'Changes that you made may not be saved.',
@@ -106,7 +106,7 @@ export class BaseUser {
       'This action is irreversible. If you insist to proceed, please enter the commit message for the update',
     ];
 
-    this.page.on('dialog', async dialog => {
+    targetPage.on('dialog', async dialog => {
       const alertText = dialog.message();
       if (acceptedBrowserAlerts.includes(alertText)) {
         await dialog.accept();
@@ -114,6 +114,20 @@ export class BaseUser {
         throw new Error(`Unexpected alert: ${alertText}`);
       }
     });
+  }
+
+  /**
+   * Creates a new tab in the current browser context and switches to it.
+   */
+  async createAndSwitchToNewTab(): Promise<Page> {
+    const newPage = await this.page.context().newPage();
+    if (!pagesWithDialogHandler.has(newPage)) {
+      this.installPageDialogHandler(newPage);
+      pagesWithDialogHandler.add(newPage);
+    }
+    await newPage.bringToFront();
+    this.page = newPage;
+    return newPage;
   }
 
   /**
@@ -459,13 +473,12 @@ export class BaseUser {
    * @param {string} selector - The CSS selector of the element to clear text from.
    */
   async clearAllTextFrom(selector: string): Promise<void> {
-    // Using Control+A to select all text, then Backspace to delete it.
+    // Using ControlOrMeta+A to select all text across Linux and macOS, then
+    // Backspace to delete it.
     const element = await this.getElementInParent(selector);
     await this.waitForElementToBeClickable(element);
     await element.click();
-    await this.page.keyboard.down('Control');
-    await this.page.keyboard.press('A');
-    await this.page.keyboard.up('Control');
+    await this.page.keyboard.press('ControlOrMeta+A');
     await this.page.keyboard.press('Backspace');
   }
 
