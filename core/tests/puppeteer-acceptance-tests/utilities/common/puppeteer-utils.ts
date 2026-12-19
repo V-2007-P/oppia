@@ -81,6 +81,8 @@ export class BaseUser {
   username: string | null = null;
   startTimeInMilliseconds: number = -1;
   screenRecorder!: PuppeteerScreenRecorder;
+  private isClosingBrowser: boolean = false;
+  private stopRecordingSignalHandler: (() => void) | null = null;
   static instances: BaseUser[] = []; // Track instances.
   static serverErrors: string[] = []; // Track server errors.
 
@@ -95,6 +97,10 @@ export class BaseUser {
     const args: string[] = [
       '--window-size=1920,1080',
       '--use-fake-ui-for-media-stream',
+      // Use /tmp instead of /dev/shm so Chromium does not crash on Linux CI
+      // runners or containers with a small shared-memory mount (matches Karma
+      // in core/tests/karma.conf.ts and .lighthouserc-base.js).
+      '--disable-dev-shm-usage',
     ];
 
     const headless = process.env.HEADLESS === 'true';
@@ -124,6 +130,29 @@ export class BaseUser {
       .then(async browser => {
         this.startTimeInMilliseconds = Date.now();
         this.browserObject = browser;
+        this.isClosingBrowser = false;
+
+        // Log unexpected browser disconnects and Chromium exit codes/signals
+        // to aid root-cause diagnosis without suppressing test failures.
+        browser.on('disconnected', () => {
+          if (!this.isClosingBrowser) {
+            showMessage(
+              `Browser disconnected unexpectedly for ${this.username ?? 'unknown user'}.`
+            );
+          }
+        });
+        const browserProcess = browser.process();
+        if (browserProcess) {
+          browserProcess.once('exit', (code, signal) => {
+            if (!this.isClosingBrowser) {
+              showMessage(
+                `Browser process exited unexpectedly for ${this.username ?? 'unknown user'} ` +
+                  `(code: ${code}, signal: ${signal}).`
+              );
+            }
+          });
+        }
+
         ConsoleReporter.trackConsoleMessagesInBrowser(browser);
         if (!mobile) {
           TestToModulesMatcher.setGoldenFilePath(
@@ -207,13 +236,13 @@ export class BaseUser {
           this.screenRecorder = new PuppeteerScreenRecorder(this.page, config);
           await this.screenRecorder.start(fullScreenRecordingPath);
 
-          // Ensure recording is stopped when the test fails.
-          process.on('SIGTERM', async () => {
-            await this.screenRecorder.stop();
-          });
-          process.on('SIGINT', async () => {
-            await this.screenRecorder.stop();
-          });
+          // Ensure recording is stopped when the process is terminated, and
+          // keep a reference so listeners are removed in closeBrowser().
+          this.stopRecordingSignalHandler = () => {
+            void this.screenRecorder.stop();
+          };
+          process.on('SIGTERM', this.stopRecordingSignalHandler);
+          process.on('SIGINT', this.stopRecordingSignalHandler);
         }
 
         // Set up Download Folder.
@@ -1079,9 +1108,15 @@ export class BaseUser {
    * This function closes the current Puppeteer browser instance.
    */
   async closeBrowser(): Promise<void> {
+    this.isClosingBrowser = true;
     showMessage(
       `Started closing broswer for ${this.username ?? 'unknown user'}.`
     );
+    if (this.stopRecordingSignalHandler) {
+      process.removeListener('SIGTERM', this.stopRecordingSignalHandler);
+      process.removeListener('SIGINT', this.stopRecordingSignalHandler);
+      this.stopRecordingSignalHandler = null;
+    }
     // Stop the screen recorder with a timeout to prevent hanging.
     if (this.screenRecorder) {
       try {
@@ -1123,8 +1158,14 @@ export class BaseUser {
         );
       }
     }
-    await this.browserObject.close();
-    showMessage(`Browser closed for ${this.username ?? 'unknown user'}.`);
+    if (this.browserObject && this.browserObject.isConnected()) {
+      await this.browserObject.close();
+      showMessage(`Browser closed for ${this.username ?? 'unknown user'}.`);
+    } else {
+      showMessage(
+        `Browser was already disconnected for ${this.username ?? 'unknown user'}.`
+      );
+    }
   }
 
   /**
