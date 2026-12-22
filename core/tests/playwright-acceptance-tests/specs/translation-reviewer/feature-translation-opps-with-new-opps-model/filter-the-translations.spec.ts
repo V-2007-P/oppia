@@ -19,6 +19,7 @@
  * TR.CD.01 Filter the translations.
  */
 
+import {test} from '@playwright/test';
 import testConstants from '../../../utilities/common/test-constants';
 import {UserFactory} from '../../../utilities/common/user-factory';
 import {Contributor} from '../../../utilities/user/contributor';
@@ -33,7 +34,9 @@ import {TranslationSubmitter} from '../../../utilities/user/translation-submitte
 
 const ROLES = testConstants.Roles;
 
-describe('Translation Reviewer V2', function () {
+test.describe.configure({mode: 'serial'});
+
+test.describe('Translation Reviewer V2', function () {
   let translationReviewer: TranslationReviewer &
     LoggedInUser &
     LoggedOutUser &
@@ -42,27 +45,32 @@ describe('Translation Reviewer V2', function () {
   let curriculumAdm: CurriculumAdmin & ExplorationEditor & TopicManager;
   let releaseCoordinator: ReleaseCoordinator;
 
-  beforeAll(async function () {
+  test.beforeAll(async function ({browser}) {
+    test.setTimeout(1200000);
     translationReviewer = await UserFactory.createNewUser(
       'translatorReviewer',
       'translatorReviewer@example.com',
+      browser,
       [ROLES.TRANSLATION_REVIEWER],
       ['hi', 'ak']
     );
 
     translationSubmitter = await UserFactory.createNewUser(
       'translatorSubmitter',
-      'translatorSubmitter@example.com'
+      'translatorSubmitter@example.com',
+      browser
     );
     curriculumAdm = await UserFactory.createNewUser(
       'curriculumAdm',
       'curriculumAdm@example.com',
+      browser,
       [ROLES.CURRICULUM_ADMIN]
     );
 
     releaseCoordinator = await UserFactory.createNewUser(
       'releaseCoordinator',
       'releaseCoordinator@example.com',
+      browser,
       [ROLES.RELEASE_COORDINATOR]
     );
 
@@ -90,7 +98,8 @@ describe('Translation Reviewer V2', function () {
     await curriculumAdm.createAndPublishTopic(
       'Fractions',
       'Fraction Foundations',
-      'Unit Fractions'
+      'Unit Fractions',
+      true
     );
     await curriculumAdm.createAndPublishStoryWithChapter(
       'The Picnic Problem',
@@ -132,6 +141,8 @@ describe('Translation Reviewer V2', function () {
     await translationSubmitter.clickOnSkipTranslationButton();
     await translationSubmitter.typeTextForRTE('सामग्री 0 (पाई काटना)');
     await translationSubmitter.clickOnElementWithText('Save and close');
+    // Move the pointer away so the toast is not hovered and auto-dismisses.
+    await translationSubmitter.page.mouse.move(0, 0);
     await translationSubmitter.expectToastMessage(
       'Submitted translation for review.'
     );
@@ -148,6 +159,8 @@ describe('Translation Reviewer V2', function () {
       'emu nsɛm 0 (slices a wɔde sesa wɔn ho wɔn ho)'
     );
     await translationSubmitter.clickOnElementWithText('Save and close');
+    // Move the pointer away so the toast is not hovered and auto-dismisses.
+    await translationSubmitter.page.mouse.move(0, 0);
     await translationSubmitter.expectToastMessage(
       'Submitted translation for review.'
     );
@@ -162,12 +175,14 @@ describe('Translation Reviewer V2', function () {
     await translationSubmitter.clickOnSkipTranslationButton();
     await translationSubmitter.typeTextForRTE('सामग्री 0');
     await translationSubmitter.clickOnElementWithText('Save and close');
+    // Move the pointer away so the toast is not hovered and auto-dismisses.
+    await translationSubmitter.page.mouse.move(0, 0);
     await translationSubmitter.expectToastMessage(
       'Submitted translation for review.'
     );
-  }, 1200000);
+  });
 
-  it('should be able to filter by topic', async function () {
+  test('should be able to filter by topic', async function () {
     await translationReviewer.navigateToContributorDashboardUsingProfileDropdown();
     await translationReviewer.filterContentByTopic('Fractions');
 
@@ -190,7 +205,7 @@ describe('Translation Reviewer V2', function () {
     );
   });
 
-  it('should be able to filter translations by language', async function () {
+  test('should be able to filter translations by language', async function () {
     await translationReviewer.selectLanguageFilter('हिन्दी (Hindi)');
 
     // Translation in Hindi should be present.
@@ -207,7 +222,7 @@ describe('Translation Reviewer V2', function () {
     );
   });
 
-  afterAll(async function () {
+  test.afterAll(async function () {
     await UserFactory.closeAllBrowsers();
   });
 });
