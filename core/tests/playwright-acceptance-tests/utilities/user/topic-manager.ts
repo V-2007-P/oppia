@@ -15,7 +15,7 @@
 /**
  * @fileoverview Topic manager utility file.
  */
-import {Page, ElementHandle, expect} from '@playwright/test';
+import {Page, ElementHandle, Response, expect} from '@playwright/test';
 import {BaseUser} from '../common/playwright-utils';
 import testConstants from '../common/test-constants';
 import {showMessage} from '../common/show-message';
@@ -149,6 +149,25 @@ const mobileSaveStoryChangesDropdown =
   'div.navbar-mobile-options .e2e-test-mobile-changes-dropdown';
 const mobilePublishStoryButton =
   'div.navbar-mobile-options .e2e-test-mobile-publish-button';
+const chapterTitleSelector = '.e2e-test-chapter-title';
+const chapterEditorContainerSelector = '.e2e-test-chapter-editor';
+const chapterDescriptionField = '.e2e-test-add-chapter-description';
+const outlineEditorInput = '.e2e-test-rte';
+const saveOutlineButton = '.e2e-test-node-outline-save-button';
+const finalizeOutlineCheckbox = '.e2e-test-finalize-outline';
+const addAcquiredSkillButton = '.e2e-test-add-acquired-skill';
+const publishUptoChaptersDropdownSelector =
+  'select.e2e-test-publish-up-to-chapter-dropdown';
+const publishUptoNoneValue = '-1';
+const mobileReadyToPublishButton = '.ready-to-publish-mobile-option';
+const markAsReadyToPublishButton = '.e2e-test-mark-as-ready-to-publish-button';
+const storyNavDropdownOptionsSelector = '.story-nav-story-nav-dropdown-options';
+const navigationContainerSelector = '.e2e-test-mobile-navigation-bar-container';
+const storyNodeSelector = 'tr.story-node, tr.arc-chapter-row';
+const publishChapterButton = '.e2e-test-publish-chapters-button';
+const chapterStatusSelector = '.e2e-test-chapter-status';
+const mobileAcquiredSkillsSectionBodySelector =
+  '.e2e-test-section-body-acquired-skills';
 const addChapterButton = 'button.e2e-test-add-chapter-button';
 const newChapterTitleField = 'input.e2e-test-new-chapter-title-field';
 const newChapterExplorationIdField = 'input.e2e-test-chapter-exploration-input';
@@ -2033,6 +2052,616 @@ export class TopicManager extends BaseUser {
       .locator(isMobile ? mobileDeleteSkillButton : desktopDeleteSkillButton);
     await expect(deleteButtonLocator).toHaveCount(0);
     showMessage(`Delete button is not available in the skill "${skillName}".`);
+  }
+
+  /**
+   * Filters and selects a skill in the skill selection modal.
+   * @param {string} skillName - The name of the skill to select.
+   */
+  async filterAndSelectSkillInSkillSelector(skillName: string): Promise<void> {
+    await this.fillSkillNameInSkillSelectionModal(skillName);
+    await this.selectSkillAndClickOnDoneInSkillSelectionModal(skillName);
+  }
+
+  /**
+   * Expands the given skills section header on mobile viewports.
+   * @param {'Prerequisite Skills' | 'Acquired Skills'} header - The section
+   *   header to expand.
+   */
+  async expandHeaderInMobile(
+    header: 'Prerequisite Skills' | 'Acquired Skills'
+  ): Promise<void> {
+    if (!this.isViewportAtMobileWidth()) {
+      showMessage('Skipping test as the viewport is not mobile');
+      return;
+    }
+
+    const simplifiedHeader = header.replace(' ', '-').toLowerCase();
+    const headerSelector = `.e2e-test-section-header-${simplifiedHeader}`;
+    const bodySelector = `.e2e-test-section-body-${simplifiedHeader}`;
+
+    if (await this.isElementVisible(bodySelector, true, 10000)) {
+      showMessage(`Skipping test as the ${header} section is already expanded`);
+      return;
+    }
+
+    await this.expectElementToBeVisible(headerSelector);
+    await this.clickOnElementWithSelector(headerSelector);
+
+    await this.expectElementToBeVisible(bodySelector);
+  }
+
+  /**
+   * Ensures the Acquired Skills section is expanded on mobile viewports.
+   */
+  async expectMobileAcquiredSkillsSectionIsVisible(): Promise<void> {
+    if (!this.isViewportAtMobileWidth()) {
+      return;
+    }
+
+    const isVisible = await this.isElementVisible(
+      mobileAcquiredSkillsSectionBodySelector,
+      true,
+      1000
+    );
+    if (isVisible) {
+      return;
+    }
+
+    await this.expandHeaderInMobile('Acquired Skills');
+    await this.expectElementToBeVisible(
+      mobileAcquiredSkillsSectionBodySelector
+    );
+  }
+
+  /**
+   * Adds an acquired skill to the currently open chapter.
+   * @param {string} skillName - The name of the skill to add.
+   */
+  async addAcquiredSkill(skillName: string): Promise<void> {
+    await this.expectElementToBeVisible(chapterEditorContainerSelector);
+    await this.scrollToBottomOfPage();
+    await this.waitForPageToFullyLoad();
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectMobileAcquiredSkillsSectionIsVisible();
+      await this.expectElementToBeVisible(
+        mobileAcquiredSkillsSectionBodySelector
+      );
+      const mobileBody = await this.page.$(
+        mobileAcquiredSkillsSectionBodySelector
+      );
+      if (!mobileBody) {
+        throw new Error('Acquired Skills mobile section not found.');
+      }
+      const addButton = await mobileBody.$(addAcquiredSkillButton);
+      if (!addButton) {
+        throw new Error(
+          'Add Acquired skill button not found in mobile section.'
+        );
+      }
+      const isDisabled = await addButton.evaluate(
+        element => (element as HTMLButtonElement).disabled
+      );
+      if (isDisabled) {
+        await this.page.waitForFunction(
+          element => !(element as HTMLButtonElement).disabled,
+          addButton,
+          {timeout: 10000}
+        );
+      }
+      await addButton.evaluate(element => {
+        element.scrollIntoView({block: 'center'});
+        (element as HTMLElement).click();
+      });
+      await this.filterAndSelectSkillInSkillSelector(skillName);
+      return;
+    }
+
+    await this.expectElementToBeVisible(addAcquiredSkillButton);
+    const elements = await this.page.$$(addAcquiredSkillButton);
+    const visibleElements: ElementHandle<Element>[] = [];
+    for (const element of elements) {
+      const box = await element.boundingBox();
+      if (box) {
+        visibleElements.push(element);
+      }
+    }
+    if (!visibleElements.length) {
+      throw new Error('Add Acquired skill button not found.');
+    }
+
+    let targetElement: ElementHandle<Element> | null = null;
+    const isMobileViewport = this.isViewportAtMobileWidth();
+    for (const element of visibleElements) {
+      const inMobileSection = await element.evaluate(el =>
+        Boolean(el.closest('.story-skill-mobile'))
+      );
+      if (isMobileViewport === inMobileSection) {
+        targetElement = element;
+        break;
+      }
+    }
+    targetElement = targetElement ?? visibleElements[0];
+
+    const isDisabled = await targetElement.evaluate(
+      element => (element as HTMLButtonElement).disabled
+    );
+    if (isDisabled) {
+      await this.page.waitForFunction(
+        element => !(element as HTMLButtonElement).disabled,
+        targetElement,
+        {timeout: 10000}
+      );
+    }
+    await targetElement.evaluate(element => {
+      element.scrollIntoView({block: 'center'});
+      (element as HTMLElement).click();
+    });
+    await this.filterAndSelectSkillInSkillSelector(skillName);
+  }
+
+  /**
+   * Ensures the chapter list is visible in the story editor.
+   */
+  async expectChapterListIsVisible(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      const chapterListVisible = await this.isElementVisible(
+        chapterTitleSelector,
+        true,
+        1000
+      );
+      if (chapterListVisible) {
+        return;
+      }
+      const addChapterButtonElement = await this.page.$(addChapterButton);
+      if (!addChapterButtonElement) {
+        await this.clickOnElementWithSelector(mobileChapterCollapsibleCard);
+      }
+    }
+    await this.expectElementToBeVisible(
+      chapterTitleSelector,
+      true,
+      this.page,
+      60000
+    );
+  }
+
+  /**
+   * Clicks the Ready to Publish button in the story editor.
+   */
+  async clickReadyToPublishButton(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileSaveStoryChangesDropdown);
+      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
+
+      await this.expectElementToBeVisible(mobileReadyToPublishButton);
+      await this.clickOnElementWithSelector(mobileReadyToPublishButton);
+    } else {
+      await this.expectElementToBeVisible(markAsReadyToPublishButton);
+      await this.clickOnElementWithSelector(markAsReadyToPublishButton);
+
+      await this.expectElementToBeVisible(markAsReadyToPublishButton, false);
+    }
+  }
+
+  /**
+   * Opens the story editor and marks the specified chapter as ready to publish.
+   * @param {string} chapterName - The name of the chapter to mark as ready.
+   * @param {string} storyName - The name of the story containing the chapter.
+   * @param {string} topicName - The name of the topic under which the story
+   *   exists.
+   * @param {string} skillName - The name of the skill to add as an acquired
+   *   skill.
+   */
+  async readyToPublish(
+    chapterName: string,
+    storyName: string,
+    topicName: string,
+    skillName: string = 'Place Values skills'
+  ): Promise<void> {
+    await this.openStoryEditor(storyName, topicName);
+    await this.waitForPageToFullyLoad();
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileCollapsibleCardHeaderSelector);
+      const elements = await this.page.$$(mobileCollapsibleCardHeaderSelector);
+      if (elements.length < 2) {
+        throw new Error('Not enough collapsible headers found.');
+      }
+      await elements[1].click();
+    }
+    await this.expectElementToBeVisible(chapterTitleSelector);
+    const chapterTitles = await this.page.$$(chapterTitleSelector);
+
+    for (const titleElement of chapterTitles) {
+      const title = await titleElement.evaluate(
+        el => el.textContent?.trim() ?? ''
+      );
+
+      if (title === chapterName) {
+        await titleElement.click();
+        await this.waitForStaticAssetsToLoad();
+        await this.expectElementToBeVisible(chapterEditorContainerSelector);
+        showMessage(`Chapter ${chapterName} opened in chapter editor.`);
+
+        if (this.isViewportAtMobileWidth()) {
+          await this.expectElementToBeVisible(
+            mobileCollapsibleCardHeaderSelector
+          );
+          const elements = await this.page.$$(
+            mobileCollapsibleCardHeaderSelector
+          );
+          if (elements.length < 5) {
+            throw new Error('Not enough collapsible headers found.');
+          }
+          await elements[4].click();
+          await elements[3].click();
+          await elements[2].click();
+          await elements[1].click();
+        }
+        break;
+      }
+    }
+    await this.typeInInputField(
+      chapterDescriptionField,
+      'This is a chapter description.'
+    );
+
+    await this.setNodePlannedPublicationDate();
+
+    await this.typeInInputField(outlineEditorInput, 'This is an outline.');
+    await this.clickOnElementWithSelector(saveOutlineButton);
+    await this.clickOnElementWithSelector(finalizeOutlineCheckbox);
+    await this.addAcquiredSkill(skillName);
+
+    await this.saveStoryDraft();
+    await this.clickReadyToPublishButton();
+    showMessage(`Chapter ${chapterName} marked as ready to publish.`);
+  }
+
+  /**
+   * Selects the given value from the "Publish up to chapters" dropdown.
+   * @param {string} dropdownValue - The value to select from the dropdown.
+   */
+  async publishStoryDraftChapterUpto(dropdownValue: string): Promise<void> {
+    await this.waitForPageToFullyLoad();
+
+    if (this.isViewportAtMobileWidth()) {
+      const isDropdownVisible = await this.isElementVisible(
+        publishUptoChaptersDropdownSelector,
+        true,
+        1000
+      );
+      if (!isDropdownVisible) {
+        await this.expectElementToBeVisible(
+          mobileCollapsibleCardHeaderSelector
+        );
+        const elements = await this.page.$$(
+          mobileCollapsibleCardHeaderSelector
+        );
+        if (elements.length < 2) {
+          throw new Error('Not enough collapsible headers found.');
+        }
+        await elements[1].click();
+      }
+    }
+    try {
+      await this.page.waitForFunction(
+        ({selector, expectedVal}) => {
+          const selectEl = document.querySelector(
+            selector
+          ) as HTMLSelectElement | null;
+          if (!selectEl) {
+            return false;
+          }
+          const option = selectEl.querySelector(
+            `option[value="${expectedVal}"]`
+          ) as HTMLOptionElement | null;
+          return option !== null;
+        },
+        {
+          selector: publishUptoChaptersDropdownSelector,
+          expectedVal: dropdownValue,
+        },
+        {timeout: 10000}
+      );
+    } catch (error) {
+      const errorWithMessage = error as Error;
+      const newError = new Error(
+        `Option with value '${dropdownValue}' in publish-up-to dropdown was ` +
+          'not found within 10s. Original error: ' +
+          errorWithMessage.message
+      );
+      newError.stack = errorWithMessage.stack;
+      throw newError;
+    }
+
+    await this.waitForElementToBeClickable(publishUptoChaptersDropdownSelector);
+    // Use DOM value assignment + input/change events (matching Puppeteer's
+    // page.select) because Playwright's selectOption waits indefinitely when
+    // targeting a chapter option whose status is still Draft.
+    await this.page.evaluate(
+      ({selector, expectedVal}) => {
+        const selectEl = document.querySelector(
+          selector
+        ) as HTMLSelectElement | null;
+        if (!selectEl) {
+          throw new Error(`Select element not found: ${selector}`);
+        }
+        selectEl.value = expectedVal;
+        selectEl.dispatchEvent(new Event('input', {bubbles: true}));
+        selectEl.dispatchEvent(new Event('change', {bubbles: true}));
+      },
+      {
+        selector: publishUptoChaptersDropdownSelector,
+        expectedVal: dropdownValue,
+      }
+    );
+
+    try {
+      await this.page.waitForFunction(
+        ({selector, expectedVal}) => {
+          const selectEl = document.querySelector(
+            selector
+          ) as HTMLSelectElement | null;
+          return selectEl !== null && selectEl.value === expectedVal;
+        },
+        {
+          selector: publishUptoChaptersDropdownSelector,
+          expectedVal: dropdownValue,
+        },
+        {timeout: 10000}
+      );
+    } catch (error) {
+      const errorWithMessage = error as Error;
+      const newError = new Error(
+        `Publish-up-to dropdown value failed to update to '${dropdownValue}' ` +
+          'within 10s. Original error: ' +
+          errorWithMessage.message
+      );
+      newError.stack = errorWithMessage.stack;
+      throw newError;
+    }
+
+    if (dropdownValue !== publishUptoNoneValue) {
+      try {
+        await this.page.waitForFunction(
+          (selector: string) => {
+            const button = document.querySelector(
+              selector
+            ) as HTMLButtonElement | null;
+            return button !== null && !button.disabled;
+          },
+          publishChapterButton,
+          {timeout: 10000}
+        );
+      } catch (error) {
+        const errorWithMessage = error as Error;
+        const newError = new Error(
+          `Publish Chapters button failed to become enabled for dropdown value '${dropdownValue}' ` +
+            'within 10s. Original error: ' +
+            errorWithMessage.message
+        );
+        newError.stack = errorWithMessage.stack;
+        throw newError;
+      }
+    }
+  }
+
+  /**
+   * Clicks the serial chapter publish button in the story editor.
+   */
+  async publishStoryDraftSerialChapter(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      await this.clickOnElementWithSelector(mobileOptionsSelector);
+      await this.expectElementToBeVisible(mobileSaveStoryChangesDropdown);
+      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
+      await this.expectElementToBeVisible(
+        `${mobilePublishStoryButton}:not(.disabled)`
+      );
+      await this.clickOnElementWithSelector(mobilePublishStoryButton);
+    } else {
+      await this.waitForElementToBeClickable(publishChapterButton);
+      await this.clickOnElementWithSelector(publishChapterButton);
+    }
+  }
+
+  /**
+   * Closes mobile navbar options in the story editor if open.
+   */
+  async closeStoryEditorMobileNavbarOptions(): Promise<void> {
+    if (!this.isViewportAtMobileWidth()) {
+      return;
+    }
+    if (
+      await this.isElementVisible(storyNavDropdownOptionsSelector, true, 1000)
+    ) {
+      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
+      await this.expectElementToBeVisible(
+        storyNavDropdownOptionsSelector,
+        false
+      );
+    }
+    if (await this.isElementVisible(navigationContainerSelector, true, 1000)) {
+      await this.clickOnElementWithSelector(mobileOptionsSelector);
+      await this.expectElementToBeVisible(navigationContainerSelector, false);
+    }
+  }
+
+  /**
+   * Opens the story editor and publishes chapters up to the given dropdown
+   * value.
+   * @param {string} storyName - The name of the story.
+   * @param {string} topicName - The name of the topic.
+   * @param {string} dropdownValue - The zero-based chapter index string to
+   *   publish up to.
+   */
+  async publishChapter(
+    storyName: string,
+    topicName: string,
+    dropdownValue: string
+  ): Promise<void> {
+    await this.openStoryEditor(storyName, topicName);
+    await this.publishStoryDraftChapterUpto(dropdownValue);
+
+    const isPublishedChaptersSaveResponse = (response: Response): boolean => {
+      if (
+        !response.url().includes('/story_editor_handler/data/') ||
+        response.request().method() !== 'PUT' ||
+        response.status() !== 200
+      ) {
+        return false;
+      }
+      const postData = response.request().postData();
+      if (!postData) {
+        return false;
+      }
+      let payloadJson: string | null = null;
+      const trimmedPostData = postData.trimStart();
+      if (trimmedPostData.startsWith('{')) {
+        payloadJson = trimmedPostData;
+      } else {
+        const boundary = postData.split(/\r?\n/, 1)[0];
+        if (boundary.startsWith('--')) {
+          for (const part of postData.split(boundary)) {
+            if (
+              /Content-Disposition:\s*form-data;\s*name="payload"/i.test(part)
+            ) {
+              const headerEndMatch = /\r?\n\r?\n/.exec(part);
+              if (headerEndMatch) {
+                payloadJson = part
+                  .slice(headerEndMatch.index + headerEndMatch[0].length)
+                  .replace(/\r?\n$/, '');
+              }
+              break;
+            }
+          }
+        }
+      }
+      if (!payloadJson) {
+        return false;
+      }
+      try {
+        const parsedPayload = JSON.parse(payloadJson) as {
+          commit_message?: string;
+        };
+        return parsedPayload.commit_message === 'Published chapters';
+      } catch {
+        return false;
+      }
+    };
+
+    const publishResponsePromise = this.page.waitForResponse(
+      isPublishedChaptersSaveResponse
+    );
+    await this.publishStoryDraftSerialChapter();
+    await publishResponsePromise;
+    await this.waitForPageToFullyLoad();
+    await this.closeStoryEditorMobileNavbarOptions();
+
+    const targetIndex = Number(dropdownValue);
+    if (targetIndex >= 0) {
+      if (this.isViewportAtMobileWidth()) {
+        const isChapterListVisible = await this.isElementVisible(
+          storyNodeSelector,
+          true,
+          1000
+        );
+        if (!isChapterListVisible) {
+          await this.expectElementToBeVisible(
+            mobileCollapsibleCardHeaderSelector
+          );
+          const elements = await this.page.$$(
+            mobileCollapsibleCardHeaderSelector
+          );
+          if (elements.length >= 2) {
+            await elements[1].click();
+          }
+        }
+      }
+
+      try {
+        await this.page.waitForFunction(
+          ({nodeSel, statusSel, targetIdx, expected}) => {
+            const rows = document.querySelectorAll(nodeSel);
+            for (let i = 0; i <= targetIdx && i < rows.length; i++) {
+              const status = rows[i]
+                .querySelector(statusSel)
+                ?.textContent?.trim();
+              if (status !== expected) {
+                break;
+              }
+              if (i === targetIdx) {
+                return true;
+              }
+            }
+            return false;
+          },
+          {
+            nodeSel: storyNodeSelector,
+            statusSel: chapterStatusSelector,
+            targetIdx: targetIndex,
+            expected: 'Published',
+          },
+          {timeout: 15000}
+        );
+      } catch {
+        await this.openStoryEditor(storyName, topicName);
+        await this.waitForPageToFullyLoad();
+      }
+    }
+    showMessage(`Published chapters up to index ${dropdownValue}.`);
+  }
+
+  /**
+   * Splits into a new adventure (arc) after the specified chapter.
+   * @param {string} afterChapterName - The name of the chapter after which
+   *   to split.
+   */
+  async splitIntoAdventure(afterChapterName: string): Promise<void> {
+    await this.expectChapterListIsVisible();
+    const chapterTitleElements = await this.page.$$(chapterTitleSelector);
+
+    let foundTarget = false;
+    for (const titleElement of chapterTitleElements) {
+      const title = await titleElement.evaluate(
+        el => el.textContent?.trim() ?? ''
+      );
+
+      if (foundTarget) {
+        const splitButtonHandle = await titleElement.evaluateHandle(el => {
+          const parent =
+            el.closest('[cdkDrag]') ||
+            el.closest('.story-editor-node')?.parentElement;
+          if (!parent) {
+            return null;
+          }
+          return parent.querySelector('.split-into-arc-button');
+        });
+
+        const splitButtonElement = splitButtonHandle.asElement();
+        if (splitButtonElement) {
+          await this.clickOnElement(splitButtonElement);
+          await this.waitForPageToFullyLoad();
+          showMessage(
+            `Split adventure created after chapter "${afterChapterName}".`
+          );
+          return;
+        }
+
+        throw new Error(
+          `Split button not found between "${afterChapterName}" and "${title}". ` +
+            'They may already be in different adventures.'
+        );
+      }
+
+      if (title === afterChapterName) {
+        foundTarget = true;
+      }
+    }
+
+    if (!foundTarget) {
+      throw new Error(`Chapter "${afterChapterName}" not found.`);
+    }
   }
 }
 export let TopicManagerFactory = (page: Page): TopicManager => {
