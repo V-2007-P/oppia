@@ -57,6 +57,8 @@ const editBlogSelector = '.e2e-test-content-button';
 const thumbnailPhotoBox = 'div.e2e-test-photo-clickable';
 const addThumbnailImageButton = 'button.e2e-test-photo-upload-submit';
 const tagSelector = '.e2e-test-blog-post-tags';
+const tagLimitTextSelector = '.e2e-test-tag-limit-text';
+const remainingTagsLimitTextSelector = '.e2e-test-remaining-tags-limit-text';
 const blogBodySaveButtonSelector = '.e2e-test-save-blog-post-content';
 const publishBlogPostButton = 'button.e2e-test-publish-blog-post-button';
 const saveDraftButtonSelector = '.e2e-test-save-as-draft-button';
@@ -681,6 +683,28 @@ export class BlogPostEditor extends BaseUser {
     await this.expectElementToBeVisible(pasteErrorBox);
     await this.typeInInputField(blogBodyInput, 'qwerty');
     await this.expectElementToBeVisible(pasteErrorBox, false);
+  }
+
+  /**
+   * Checks if the tag limit text is present on the page.
+   * @param {number} tagLimit - The tag limit to check.
+   */
+  async expectTagLimitTextToBe(tagLimit: number): Promise<void> {
+    await this.expectTextContentToBe(
+      tagLimitTextSelector,
+      `Limit of ${tagLimit}`
+    );
+  }
+
+  /**
+   * Checks if the remaining tags limit text is present on the page.
+   * @param {number} tagLimit - The remaining tag limit to check.
+   */
+  async expectRemainingTagsLimitTextToBe(tagLimit: number): Promise<void> {
+    await this.expectTextContentToBe(
+      remainingTagsLimitTextSelector,
+      `${tagLimit} more tags can still be added.`
+    );
   }
 }
 
