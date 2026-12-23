@@ -298,8 +298,9 @@ export class ReleaseCoordinator extends BaseUser {
     const addNewUserGroupButtonSelector = `${addUserGroupContainerSelector} button`;
 
     await this.expectElementToBeVisible(addUserGroupContainerSelector);
-    await this.clearAllTextFrom(userGroupInputSelector);
-    await this.typeInInputField(userGroupInputSelector, groupName);
+    const userGroupInput = this.page.locator(userGroupInputSelector);
+    await userGroupInput.waitFor({state: 'visible'});
+    await userGroupInput.fill(groupName);
     await this.clickOnElementWithSelector(addNewUserGroupButtonSelector);
 
     await this.expectUserGroupToBePresent(groupName);
