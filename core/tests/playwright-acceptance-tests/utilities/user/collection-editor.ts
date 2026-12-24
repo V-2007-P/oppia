@@ -91,7 +91,11 @@ export class CollectionEditor extends BaseUser {
     const commitMessageInput = this.page.locator(commitMessageInputSelector);
     await expect(commitMessageInput).toBeVisible();
     await commitMessageInput.fill('Initial collection setup.');
-    await this.page.locator(closeSaveModalButtonSelector).click();
+    const closeSaveModalButton = this.page.locator(
+      closeSaveModalButtonSelector
+    );
+    await expect(closeSaveModalButton).toBeEnabled();
+    await closeSaveModalButton.click();
     await expect(this.page.locator(saveModalSelector)).toBeHidden();
 
     await this.page.locator(publishCollectionButtonSelector).click();

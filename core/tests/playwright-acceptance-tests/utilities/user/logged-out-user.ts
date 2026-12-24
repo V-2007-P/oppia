@@ -2543,11 +2543,17 @@ export class LoggedOutUser extends BaseUser {
         mobilePathSegmentLinkSelector +
           `[title-data$=${JSON.stringify('. ' + explorationTitle)}]`
       );
-      await expect(mobileLink).toBeVisible();
-      await mobileLink.click();
+      const mobileSvg = mobileLink.locator(
+        'svg.e2e-mobile-test-collection-exploration'
+      );
+      await expect(mobileSvg).toBeVisible();
+      // Dispatch non-bubbling click on the SVG so its Angular (click) handler
+      // opens the preview tile without triggering the parent <a href="#">
+      // navigation to /# (due to <base href="/">).
+      await mobileSvg.dispatchEvent('click', {bubbles: false});
       const previewLink = this.page
-        .locator('.oppia-card-preview-panel a[href*="/explore/"]')
-        .first();
+        .locator('.oppia-exploration-summary-tile a[href*="/explore/"]')
+        .last();
       await expect(previewLink).toBeVisible();
       await previewLink.click();
     } else {
