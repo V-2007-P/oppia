@@ -228,6 +228,18 @@ const historyTableIndex = '.e2e-test-history-table-index';
 const historyListOptions = '.e2e-test-history-table-option';
 const downloadExplorationButton =
   'a.dropdown-item.e2e-test-download-exploration';
+const historyUserFilterSelector = 'oppia-history-tab input';
+const historyPaginationDesktopSelector =
+  '.e2e-test-desktop-history-pagination mat-select';
+const historyPaginationMobileSelector =
+  '.e2e-test-mobile-history-pagination mat-select';
+const versionComparasionSelect = '.e2e-test-version-comparasion-select';
+const graphDifferencesSelector = '.e2e-test-graph-diff-container';
+const resetGraphButton = '.e2e-test-reset-graph';
+const revertVersionButtonSelector = '.e2e-test-revert-version';
+const confirmRevertButtonSelector = '.e2e-test-confirm-revert';
+const dropdownMenuShown = '.dropdown-menu.show';
+const historyCommitDateSelector = '.e2e-test-history-tab-commit-date';
 
 const totalPlaysCardSelector = '.total-plays';
 const openFeedbackCardSelector = '.total-open-feedback';
@@ -2901,6 +2913,155 @@ export class ExplorationEditor extends BaseUser {
       await this.clickOnElementWithSelector(historyTabButton);
     }
     await this.expectElementToBeVisible(historyTabContentContainerSelector);
+  }
+
+  /**
+   * Searches for a user in the history tab.
+   * @param {string} username - The username to filter by.
+   */
+  async searchUserInHistoryTab(username: string): Promise<void> {
+    const filterInput = this.page.locator(historyUserFilterSelector);
+    await expect(filterInput).toBeVisible();
+    await filterInput.fill(username);
+    await filterInput.press('Enter');
+    await filterInput.dispatchEvent('change', {bubbles: true});
+  }
+
+  /**
+   * Changes the pagination in the history tab to the specified number of items.
+   * @param {number} numberOfPages - The pagination size to select.
+   */
+  async changePaginationInHistoryTabTo(numberOfPages: number): Promise<void> {
+    const selector = this.isViewportAtMobileWidth()
+      ? historyPaginationMobileSelector
+      : historyPaginationDesktopSelector;
+    const paginationSelect = this.page.locator(selector);
+    await expect(paginationSelect).toBeVisible();
+    await paginationSelect.click();
+    await this.selectMatOption(numberOfPages.toString(), true);
+    await expect(paginationSelect).toContainText(numberOfPages.toString());
+  }
+
+  /**
+   * Expects the number of history items to match the specified count.
+   * @param {number} numberOfItems - The expected number of history items.
+   */
+  async expectNumberOfHistoryItemsToBe(numberOfItems: number): Promise<void> {
+    await expect(this.page.locator(historyListContent)).toHaveCount(
+      numberOfItems
+    );
+  }
+
+  /**
+   * Compares two exploration versions in the history tab.
+   * @param {string} version1 - The first version number.
+   * @param {string} version2 - The second version number.
+   */
+  async compareExplorationVersionsInHistoryTab(
+    version1: string,
+    version2: string
+  ): Promise<void> {
+    const versionSelects = this.page.locator(versionComparasionSelect);
+    await expect(versionSelects.first()).toBeVisible();
+
+    await versionSelects.nth(0).hover();
+    await versionSelects.nth(0).click();
+    await this.selectMatOption(version1, true);
+
+    await versionSelects.nth(0).hover();
+    await versionSelects.nth(1).click();
+    await this.selectMatOption(version2, true);
+
+    await expect(versionSelects.nth(0)).toHaveText(version1);
+    await expect(versionSelects.nth(1)).toHaveText(version2);
+  }
+
+  /**
+   * Expects the graph differences container to be visible or hidden.
+   * @param {boolean} visible - Whether the graph differences should be visible.
+   */
+  async expectGraphDifferencesToBeVisible(
+    visible: boolean = true
+  ): Promise<void> {
+    await this.expectElementToBeVisible(graphDifferencesSelector, visible);
+  }
+
+  /**
+   * Resets the graph differences in the history tab.
+   */
+  async resetGraphDifferenceInHistoryTab(): Promise<void> {
+    await this.clickOnElementWithSelector(resetGraphButton);
+    await this.expectGraphDifferencesToBeVisible(false);
+  }
+
+  /**
+   * Checks that the exploration history commit date has the expected format.
+   */
+  async expectExplorationHistoryDateHasProperFormat(): Promise<void> {
+    const dateLocator = this.page.locator(historyCommitDateSelector).first();
+    await expect(dateLocator).toBeVisible();
+    const dateString = ((await dateLocator.textContent()) ?? '').trim();
+    const pattern =
+      /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/;
+    if (!pattern.test(dateString)) {
+      throw new Error(`The date "${dateString}" is not formatted properly.`);
+    }
+  }
+
+  /**
+   * Reverts the exploration to the specified version in the history tab.
+   * @param {string} version - The version number to revert to.
+   */
+  async revertExplorationToVersion(version: string): Promise<void> {
+    const historyItems = this.page.locator(historyListContent);
+    await expect(historyItems.first()).toBeVisible();
+
+    const firstIndexText =
+      (await historyItems.first().locator(historyTableIndex).textContent()) ??
+      '';
+    const currentVersion = parseInt(firstIndexText.replace('.', '').trim(), 10);
+
+    const itemCount = await historyItems.count();
+    let targetItemIndex = -1;
+    for (let i = 0; i < itemCount; i++) {
+      const indexText =
+        (await historyItems.nth(i).locator(historyTableIndex).textContent()) ??
+        '';
+      if (indexText.replace('.', '').trim() === version) {
+        targetItemIndex = i;
+        break;
+      }
+    }
+
+    if (targetItemIndex === -1) {
+      throw new Error(`Version ${version} not found in history tab.`);
+    }
+
+    const optionButton = historyItems
+      .nth(targetItemIndex)
+      .locator(historyListOptions);
+    await expect(optionButton).toBeVisible();
+    await optionButton.click();
+
+    await this.clickOnElementWithSelector(
+      `${dropdownMenuShown} ${revertVersionButtonSelector}`
+    );
+    await this.waitForElementToStabilize(confirmRevertButtonSelector);
+    await Promise.all([
+      this.page.waitForNavigation({waitUntil: 'load'}),
+      this.clickOnElementWithSelector(confirmRevertButtonSelector),
+    ]);
+    await this.waitForPageToFullyLoad();
+
+    await expect(async () => {
+      const latestText =
+        (await this.page.locator(historyTableIndex).first().textContent()) ??
+        '';
+      expect(parseInt(latestText.replace('.', '').trim(), 10)).toBe(
+        currentVersion + 1
+      );
+    }).toPass();
+    await this.expectElementToBeVisible(confirmRevertButtonSelector, false);
   }
 
   /**
