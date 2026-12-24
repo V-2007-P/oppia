@@ -38,13 +38,6 @@ const ALTERNATE_EXPLORATION_COMPLETION_TOAST_MESSAGE =
 test.describe.configure({mode: 'serial'});
 
 test.describe('Logged-in Learner', function () {
-  // TODO(#26642): Currently, the "Save Draft" button in collection editor isn't
-  // visible on mobile. Once fixed, allow testing for mobile viewport.
-  test.skip(
-    () => process.env.MOBILE === 'true',
-    'Skipping on mobile, see issue #26642'
-  );
-
   let collectionEditor: CollectionEditor & ExplorationEditor;
   let viewerUser: LoggedOutUser & LoggedInUser & ExplorationEditor;
   let explorationCreator: ExplorationEditor;
@@ -56,6 +49,11 @@ test.describe('Logged-in Learner', function () {
       'exploration_creator_lo13@example.com',
       browser
     );
+    // TODO(#26642): Use a desktop viewport for setup because the Collection
+    // Editor's Save Draft button is not visible on mobile viewports.
+    if (process.env.MOBILE === 'true') {
+      await explorationCreator.page.setViewportSize({width: 1280, height: 720});
+    }
     const exploration1Id =
       await explorationCreator.createAndPublishExplorationWithCards(
         FIRST_EXPLORATION_TITLE,
@@ -76,6 +74,9 @@ test.describe('Logged-in Learner', function () {
       browser,
       [ROLES.COLLECTION_EDITOR]
     );
+    if (process.env.MOBILE === 'true') {
+      await collectionEditor.page.setViewportSize({width: 1280, height: 720});
+    }
     await collectionEditor.createAndPublishCollection(
       'Numbers',
       'End-to-end test for viewing a collection',
@@ -97,6 +98,9 @@ test.describe('Logged-in Learner', function () {
     // Navigate to community library via the "Learn" navbar.
     await viewerUser.navigateToCommunityLibraryOnNavbar();
     await viewerUser.expectCollectionToBeVisibleInLibrary('Numbers');
+    await viewerUser.expectScreenshotToMatch(
+      'communityLibraryWithNumbersCollection'
+    );
 
     // Click on the "Numbers" collection.
     await viewerUser.navigateToCollectionFromLibrary('Numbers');
