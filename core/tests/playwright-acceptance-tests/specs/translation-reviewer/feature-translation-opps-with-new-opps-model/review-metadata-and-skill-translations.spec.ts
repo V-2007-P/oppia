@@ -24,11 +24,13 @@
  * CUJ Link: https://docs.google.com/spreadsheets/d/1IfKAMEZHl0qJTr0OPo6obImMHXgb-8WM5eAHLfgXsfM/edit?gid=659609865#gid=659609865
  */
 
+import {expect, test} from '@playwright/test';
 import testConstants from '../../../utilities/common/test-constants';
 import {UserFactory} from '../../../utilities/common/user-factory';
 import {
-  Contributor,
   CONTENT_TYPE_FILTER,
+  Contributor,
+  ContributorFactory,
 } from '../../../utilities/user/contributor';
 import {CurriculumAdmin} from '../../../utilities/user/curriculum-admin';
 import {ExplorationEditor} from '../../../utilities/user/exploration-editor';
@@ -36,7 +38,10 @@ import {LoggedInUser} from '../../../utilities/user/logged-in-user';
 import {ReleaseCoordinator} from '../../../utilities/user/release-coordinator';
 import {TopicManager} from '../../../utilities/user/topic-manager';
 import {TranslationReviewer} from '../../../utilities/user/translation-reviewer';
-import {TranslationSubmitter} from '../../../utilities/user/translation-submitter';
+import {
+  TranslationSubmitter,
+  TranslationSubmitterFactory,
+} from '../../../utilities/user/translation-submitter';
 
 const ROLES = testConstants.Roles;
 
@@ -73,31 +78,43 @@ const ACCEPT_AND_REVIEW_NEXT_LABEL = 'Accept and review next';
 const ACCEPT_LABEL = 'Accept';
 const REJECT_AND_REVIEW_NEXT_LABEL = 'Reject and review next';
 
-describe('Translation Reviewer: review translations', function () {
+test.describe.configure({mode: 'serial'});
+
+test.describe('Translation Reviewer: review translations', function () {
   let translationReviewer: TranslationReviewer & Contributor & LoggedInUser;
   let translationSubmitter: TranslationSubmitter & Contributor & LoggedInUser;
   let curriculumAdm: CurriculumAdmin & ExplorationEditor & TopicManager;
   let releaseCoordinator: ReleaseCoordinator;
 
-  beforeAll(async function () {
+  test.beforeAll(async function ({browser}) {
+    test.setTimeout(2100000);
+
     translationReviewer = await UserFactory.createNewUser(
       'translationReviewer',
       'translation_reviewer@example.com',
+      browser,
       [ROLES.TRANSLATION_REVIEWER],
-      'hi'
+      'hi',
+      [ContributorFactory]
     );
     translationSubmitter = await UserFactory.createNewUser(
       'translationSubmitter',
-      'translation_submitter@example.com'
+      'translation_submitter@example.com',
+      browser,
+      [],
+      undefined,
+      [ContributorFactory, TranslationSubmitterFactory]
     );
     curriculumAdm = await UserFactory.createNewUser(
       'curriculumAdm',
       'curriculumAdm@example.com',
+      browser,
       [ROLES.CURRICULUM_ADMIN]
     );
     releaseCoordinator = await UserFactory.createNewUser(
       'releaseCoordinator',
       'releaseCoordinator@example.com',
+      browser,
       [ROLES.RELEASE_COORDINATOR]
     );
 
@@ -120,6 +137,7 @@ describe('Translation Reviewer: review translations', function () {
       storyTitle: 'The Picnic Problem',
       storyUrlFragment: 'the-picnic-problem',
       chapterTitle: CHAPTER_NAME,
+      isFirstTopic: true,
     });
 
     // Submit the metadata and skill translations that this spec reviews.
@@ -157,9 +175,9 @@ describe('Translation Reviewer: review translations', function () {
         },
       ]
     );
-  }, 2100000);
+  });
 
-  it('should review exploration metadata translations', async function () {
+  test('should review exploration metadata translations', async function () {
     // "Review Translations" is not a dashboard tab, it is the side navigation
     // item a reviewer already lands on when translations are their only review
     // right, so the dashboard opens on the list this spec reviews from.
@@ -245,7 +263,7 @@ describe('Translation Reviewer: review translations', function () {
     );
   });
 
-  it('should review skill translations', async function () {
+  test('should review skill translations', async function () {
     // In the "Content Type" dropdown, change the selection to "Skills".
     await translationReviewer.selectContentTypeFilter(
       CONTENT_TYPE_FILTER.SKILLS
@@ -343,7 +361,8 @@ describe('Translation Reviewer: review translations', function () {
     }
   });
 
-  it('should reject pending translations when their skill is deleted', async function () {
+  test('should reject pending translations when their skill is deleted', async function () {
+    test.setTimeout(900000);
     await curriculumAdm.createAndConfigureSkillForTopic(
       DELETION_SKILL_NAME,
       TOPIC_NAME,
@@ -412,9 +431,10 @@ describe('Translation Reviewer: review translations', function () {
         false
       );
     }
-  }, 900000);
+  });
 
-  it('should preserve translations when their skill is unassigned and reassigned', async function () {
+  test('should preserve translations when their skill is unassigned and reassigned', async function () {
+    test.setTimeout(900000);
     await curriculumAdm.createAndConfigureSkillForTopic(
       REASSIGNMENT_SKILL_NAME,
       TOPIC_NAME,
@@ -425,9 +445,7 @@ describe('Translation Reviewer: review translations', function () {
         feedback: MISCONCEPTION_FEEDBACK,
       }
     );
-    const skillEditorPath = new URL(
-      curriculumAdm.getCurrentUrlWithoutParameters()
-    ).pathname;
+    const skillEditorPath = new URL(curriculumAdm.page.url()).pathname;
     await curriculumAdm.assignSkillToSubtopicInTopicEditor(
       REASSIGNMENT_SKILL_NAME,
       SUBTOPIC_NAME,
@@ -568,12 +586,10 @@ describe('Translation Reviewer: review translations', function () {
       );
     }
     await curriculumAdm.openSkillEditor(REASSIGNMENT_SKILL_NAME);
-    expect(
-      new URL(curriculumAdm.getCurrentUrlWithoutParameters()).pathname
-    ).toBe(skillEditorPath);
-  }, 900000);
+    expect(new URL(curriculumAdm.page.url()).pathname).toBe(skillEditorPath);
+  });
 
-  afterAll(async function () {
+  test.afterAll(async function () {
     await UserFactory.closeAllBrowsers();
   });
 });

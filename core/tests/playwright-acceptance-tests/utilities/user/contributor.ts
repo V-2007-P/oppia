@@ -76,6 +76,21 @@ const reviewContentContainerSelector = '.e2e-test-review-content-container';
 const opportunityStatusLabelSelector = '.e2e-test-opportunity-list-item-label';
 const reviewCommentTextareaSelector = '.e2e-test-suggestion-review-message';
 const rteDisplaySelector = '.e2e-test-state-content-display';
+const selectedEntityTypeSelector = '.e2e-test-entity-type-selector-selected';
+const entityTypeOptionSelector = '.e2e-test-entity-type-selector-option';
+const progressBarAcceptedSelector = '.progress-bar.bg-success';
+const progressBarPendingSelector = '.progress-bar.bg-light-green';
+const tooltipInnerSelector = '.tooltip-inner';
+
+/**
+ * The options offered by the "Content Type" filter on the "Translate Text" and
+ * "Review Translations" tabs.
+ */
+export enum CONTENT_TYPE_FILTER {
+  ALL = 'All',
+  LESSONS = 'Lessons',
+  SKILLS = 'Skills',
+}
 
 export class Contributor extends ExplorationEditor {
   /**
@@ -169,58 +184,95 @@ export class Contributor extends ExplorationEditor {
   ): Promise<ElementHandle<Element> | null> {
     await this.waitForNetworkIdle();
 
-    // Wait for the opportunities to load. If they are not loaded within the
-    // timeout, we still check the list below.
-    await this.isElementVisible(opportunityItemSelector);
-
-    const opportunityItems = await this.page.$$(opportunityItemSelector);
-
-    // Handle the case where no opportunity is present.
-    if (opportunityItems.length === 0) {
-      if (visible) {
-        throw new Error(
-          `Opportunity for ${heading} in ${subheading} not found.`
-        );
-      }
+    if (!visible) {
+      await expect(async () => {
+        const currentItems = await this.page.$$(opportunityItemSelector);
+        for (const opportunityItemElement of currentItems) {
+          const opportunityItemHeading = await opportunityItemElement.evaluate(
+            (el: Element, sel: string) => {
+              const headingEl = el.querySelector(sel);
+              return (
+                headingEl?.getAttribute('title')?.trim() ||
+                headingEl?.textContent?.trim()
+              );
+            },
+            opportunityItemHeadingSelector
+          );
+          const opportunityItemSubHeading =
+            await opportunityItemElement.evaluate(
+              (el: Element, sel: string) => {
+                const subheadingEl = el.querySelector(sel);
+                return (
+                  subheadingEl?.getAttribute('title')?.trim() ||
+                  subheadingEl?.textContent?.trim()
+                );
+              },
+              opportunitySubHeadingSelector
+            );
+          if (
+            opportunityItemHeading === heading &&
+            opportunityItemSubHeading?.includes(subheading)
+          ) {
+            throw new Error(
+              `Failure: Opportunity for ${heading} in ${opportunityItemSubHeading} was found.`
+            );
+          }
+        }
+      }).toPass({timeout: 10000});
       showMessage(
         `Success: Opportunity for ${heading} in ${subheading} not found.`
       );
       return null;
     }
 
-    // Get the opportunity item element.
-    for (const opportunityItemElement of opportunityItems) {
-      const opportunityItemHeading = await opportunityItemElement.evaluate(
-        (el: Element, sel: string) =>
-          el.querySelector(sel)?.textContent?.trim(),
-        opportunityItemHeadingSelector
-      );
-      const opportunityItemSubHeading = await opportunityItemElement.evaluate(
-        (el: Element, sel: string) =>
-          el.querySelector(sel)?.textContent?.trim(),
-        opportunitySubHeadingSelector
-      );
+    // Wait for the opportunities to load. If they are not loaded within the
+    // timeout, we still check the list below.
+    await this.isElementVisible(opportunityItemSelector);
 
-      if (
-        opportunityItemHeading === heading &&
-        opportunityItemSubHeading?.includes(subheading)
-      ) {
-        if (!visible) {
-          throw new Error(
-            `Failure: Opportunity for ${heading} in ${opportunityItemSubHeading} was found.`
-          );
-        }
-        return opportunityItemElement;
+    let matchedElement: ElementHandle<Element> | null = null;
+    await expect(async () => {
+      const opportunityItems = await this.page.$$(opportunityItemSelector);
+      if (opportunityItems.length === 0) {
+        throw new Error(
+          `Opportunity for ${heading} in ${subheading} not found.`
+        );
       }
-    }
 
-    if (visible) {
+      for (const opportunityItemElement of opportunityItems) {
+        const opportunityItemHeading = await opportunityItemElement.evaluate(
+          (el: Element, sel: string) => {
+            const headingEl = el.querySelector(sel);
+            return (
+              headingEl?.getAttribute('title')?.trim() ||
+              headingEl?.textContent?.trim()
+            );
+          },
+          opportunityItemHeadingSelector
+        );
+        const opportunityItemSubHeading = await opportunityItemElement.evaluate(
+          (el: Element, sel: string) => {
+            const subheadingEl = el.querySelector(sel);
+            return (
+              subheadingEl?.getAttribute('title')?.trim() ||
+              subheadingEl?.textContent?.trim()
+            );
+          },
+          opportunitySubHeadingSelector
+        );
+
+        if (
+          opportunityItemHeading === heading &&
+          opportunityItemSubHeading?.includes(subheading)
+        ) {
+          matchedElement = opportunityItemElement;
+          return;
+        }
+      }
+
       throw new Error(`Opportunity for ${heading} in ${subheading} not found.`);
-    }
-    showMessage(
-      `Success: Opportunity for ${heading} in ${subheading} not found.`
-    );
-    return null;
+    }).toPass({timeout: 10000});
+
+    return matchedElement;
   }
 
   /**
@@ -550,6 +602,164 @@ export class Contributor extends ExplorationEditor {
   async expectQuestionInReviewModalToBe(question: string): Promise<void> {
     await this.expectTextContentToBe(rteDisplaySelector, question);
   }
+
+  /**
+   * Filters opportunities by topic.
+   * @param {string} topicName - The exact topic name to filter by.
+   */
+  async filterContentByTopic(topicName: string): Promise<void> {
+    await this.clickOnElementWithSelector(topicSelector);
+    const option = this.page
+      .locator(topicOptionSelector)
+      .filter({
+        has: this.page
+          .locator('.e2e-test-topic-name')
+          .filter({hasText: new RegExp(`^\\s*${topicName}\\s*$`)}),
+      })
+      .first();
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(this.page.locator(selectedTopicSelector)).toContainText(
+      topicName
+    );
+  }
+
+  /**
+   * Selects a subject in the Translate Text tab topic dropdown.
+   * @param {string} subject - The subject name to select.
+   */
+  async selectSubjectInTranslateTextTab(subject: string): Promise<void> {
+    await this.expectElementToBeVisible(topicSelector);
+    await this.clickOnElementWithSelector(topicSelector);
+    const option = this.page
+      .locator(topicOptionSelector)
+      .filter({
+        has: this.page.locator('.e2e-test-topic-name', {hasText: subject}),
+      })
+      .first();
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(this.page.locator(selectedTopicSelector)).toContainText(
+      subject
+    );
+  }
+
+  /**
+   * Selects an option in the "Content Type" filter.
+   * @param {CONTENT_TYPE_FILTER} contentType - The content type option.
+   */
+  async selectContentTypeFilter(
+    contentType: CONTENT_TYPE_FILTER
+  ): Promise<void> {
+    const toggle = this.page.locator(selectedEntityTypeSelector);
+    await expect(toggle).toBeVisible();
+    const dropdownOpen = await this.page
+      .locator(entityTypeOptionSelector)
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (!dropdownOpen) {
+      await toggle.dispatchEvent('click');
+    }
+
+    const option = this.page
+      .locator(entityTypeOptionSelector)
+      .filter({
+        hasText: new RegExp(`^\\s*${contentType}\\s*$`),
+      })
+      .first();
+    await expect(option).toBeVisible();
+    await option.dispatchEvent('click');
+    await expect(toggle).toHaveText(contentType);
+  }
+
+  /**
+   * Checks how many rows have the given full heading and subheading.
+   * @param {string} heading - The full row heading.
+   * @param {string} subheading - The associated lesson or skill.
+   * @param {number} count - The expected number of matching rows.
+   */
+  async expectOpportunityCountToBe(
+    heading: string,
+    subheading: string,
+    count: number
+  ): Promise<void> {
+    await expect(async () => {
+      const actualCount = await this.page
+        .locator(opportunityItemSelector)
+        .evaluateAll(
+          (
+            rows,
+            {
+              headingSelector,
+              subheadingSelector,
+              expectedHeading,
+              expectedSubheading,
+            }
+          ) => {
+            return rows.filter(row => {
+              const headingEl = row.querySelector(headingSelector);
+              const subheadingEl = row.querySelector(subheadingSelector);
+              const headingTitle = headingEl?.getAttribute('title')?.trim();
+              const headingText = headingEl?.textContent?.trim();
+              const subheadingTitle = subheadingEl
+                ?.getAttribute('title')
+                ?.trim();
+              const subheadingText = subheadingEl?.textContent?.trim();
+
+              const matchesHeading =
+                headingTitle === expectedHeading ||
+                headingText === expectedHeading;
+              const matchesSubheading = Boolean(
+                subheadingTitle?.includes(expectedSubheading) ||
+                  subheadingText?.includes(expectedSubheading)
+              );
+              return matchesHeading && matchesSubheading;
+            }).length;
+          },
+          {
+            headingSelector: opportunityItemHeadingSelector,
+            subheadingSelector: opportunitySubHeadingSelector,
+            expectedHeading: heading,
+            expectedSubheading: subheading,
+          }
+        );
+      expect(actualCount).toBe(count);
+    }).toPass();
+  }
+
+  /**
+   * Checks one unique skill opportunity and its accepted and pending counts.
+   * @param {string} skillName - The skill's description.
+   * @param {number} accepted - Accepted translations.
+   * @param {number} pending - Translations awaiting review.
+   * @param {number} total - Total translatable fields.
+   */
+  async expectSkillTranslationProgressToBe(
+    skillName: string,
+    accepted: number,
+    pending: number,
+    total: number
+  ): Promise<void> {
+    const row = await getTranslationOpportunityCard(
+      this.page,
+      skillName,
+      'Skill'
+    );
+    for (const [selector, count, label] of [
+      [progressBarAcceptedSelector, accepted, 'accepted'],
+      [progressBarPendingSelector, pending, 'awaiting review'],
+    ] as const) {
+      const segment = row.locator(selector);
+      await expect(segment).toBeVisible();
+      await segment.hover();
+      const expectedText = `${count}/${total} cards ${label}`;
+      await expect(
+        this.page.locator(tooltipInnerSelector).filter({hasText: expectedText})
+      ).toBeVisible();
+      await this.page.mouse.move(0, 0);
+    }
+  }
 }
 
 /**
@@ -569,12 +779,18 @@ export const getTranslationOpportunityCard = async function (
     .first()
     .waitFor({state: 'visible'});
 
+  const escapedHeading = heading.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const escapedRegex = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const exactTextHeading = page
+    .locator(opportunityItemHeadingSelector)
+    .filter({hasText: new RegExp(`^\\s*${escapedRegex}\\s*$`)});
+  const exactTitleHeading = page.locator(
+    `${opportunityItemHeadingSelector}[title="${escapedHeading}"]`
+  );
   const opportunityItem = page
     .locator(opportunityItemSelector)
     .filter({
-      has: page
-        .locator(opportunityItemHeadingSelector)
-        .filter({hasText: heading}),
+      has: exactTextHeading.or(exactTitleHeading),
     })
     .filter({
       has: page

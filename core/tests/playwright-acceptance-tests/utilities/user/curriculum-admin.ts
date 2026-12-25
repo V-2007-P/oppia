@@ -21,6 +21,10 @@ import testConstants from '../common/test-constants';
 import {showMessage} from '../common/show-message';
 import {TopicManager} from './topic-manager';
 import {NavigationUtils} from '../common/navigation-utils';
+import {
+  ExplorationEditorFactory,
+  INTERACTION_TYPES,
+} from './exploration-editor';
 
 const curriculumAdminThumbnailImage =
   testConstants.data.curriculumAdminThumbnailImage;
@@ -97,6 +101,18 @@ const mobileSkillNavToggle =
 const createNewSkillButton = '.e2e-test-create-skill-button';
 const editConceptCard = '.e2e-test-edit-concept-card';
 const richTextAreaField = 'div.e2e-test-rte';
+const saveConceptCardSelector = '.e2e-test-save-concept-card';
+const desktopSkillListItemSelector = '.list-item';
+const mobileSkillListItemSelector = '.skill-item';
+const desktopSkillSelector = '.e2e-test-skill-description';
+const mobileSkillSelector = 'span.e2e-test-mobile-skill-name';
+const desktopSkillListItemOptions = '.e2e-test-skill-edit-box';
+const mobileSkillListItemOptions = '.e2e-test-mobile-skills-option';
+const desktopDeleteSkillButton = '.e2e-test-delete-skill-button';
+const mobileDeleteSkillButton = '.e2e-test-mobile-delete-skill-button';
+const confirmSkillDeletionButton = '.e2e-test-confirm-skill-deletion-button';
+const skillsTab = 'a.e2e-test-skills-tab';
+const subtopicReassignHeader = 'div.subtopic-reassign-header';
 // CKEditor adds the widget name to the class of the widget's wrapper.
 const workedExampleWidget = '.cke_widget_oppiaworkedexample';
 
@@ -644,6 +660,259 @@ export class CurriculumAdmin extends TopicManager {
     await this.clickOnElementWithSelector(richTextAreaField);
     await this.typeInInputField(richTextAreaField, text);
     await this.expectTextContentToContain(richTextAreaField, text);
+  }
+
+  /**
+   * Updates the review material of the currently open skill.
+   * @param {string} updatedMaterial - The updated review material text.
+   */
+  async updateReviewMaterial(updatedMaterial: string): Promise<void> {
+    await this.expectElementToBeVisible(editConceptCard);
+    await this.clickOnElementWithSelector(editConceptCard);
+    await this.clearAllTextFrom(richTextAreaField);
+    await this.typeInInputField(richTextAreaField, updatedMaterial);
+    await this.clickOnElementWithSelector(saveConceptCardSelector);
+    await this.expectElementToBeVisible(saveConceptCardSelector, false);
+  }
+
+  /**
+   * Configures an existing skill's review material and optional misconception.
+   */
+  async configureSkill(
+    skillName: string,
+    skillExplanation: string,
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    },
+    commitMessage: string = 'Add translatable skill content.'
+  ): Promise<void> {
+    await this.openSkillEditor(skillName);
+    await this.updateReviewMaterial(skillExplanation);
+    if (misconception) {
+      await this.addMisconception(
+        misconception.name,
+        misconception.notes,
+        misconception.feedback
+      );
+    }
+    await this.publishUpdatedSkill(commitMessage);
+  }
+
+  /**
+   * Creates a skill for a topic and configures its review material and misconception.
+   */
+  async createAndConfigureSkillForTopic(
+    skillName: string,
+    topicName: string,
+    skillExplanation: string,
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    }
+  ): Promise<void> {
+    await this.createSkillForTopic(skillName, topicName);
+    await this.configureSkill(skillName, skillExplanation, misconception);
+  }
+
+  /**
+   * Creates and publishes a topic with a subtopic and a fully configured skill.
+   */
+  async createAndPublishTopicWithSkill(
+    topicName: string,
+    subtopicName: string,
+    skillName: string,
+    skillExplanation?: string,
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    },
+    isFirstTopic: boolean = false
+  ): Promise<void> {
+    await this.navigateToTopicAndSkillsDashboardPage();
+    await this.createAndPublishTopic(
+      topicName,
+      subtopicName,
+      skillName,
+      isFirstTopic
+    );
+    if (skillExplanation) {
+      await this.configureSkill(skillName, skillExplanation, misconception);
+    }
+  }
+
+  /**
+   * Creates, saves, and publishes a minimal exploration for curriculum stories.
+   */
+  async createAndPublishCuratedExploration(
+    title: string,
+    objective: string,
+    category: string = 'Mathematics',
+    tag?: string,
+    cardContent: string = 'A birthday cake is cut into equal pieces.'
+  ): Promise<string> {
+    const editor = ExplorationEditorFactory(this.page);
+    await editor.navigateToCreatorDashboardPage();
+    await editor.navigateToExplorationEditorFromCreatorDashboard();
+    await editor.dismissWelcomeModal();
+    await editor.updateCardContent(cardContent);
+    await editor.addInteraction(INTERACTION_TYPES.END_EXPLORATION);
+    await editor.saveExplorationDraft();
+    return await editor.publishExplorationWithMetadata(
+      title,
+      objective,
+      category,
+      tag
+    );
+  }
+
+  /**
+   * Creates a topic with a skill, an exploration with metadata, and a story connecting them.
+   */
+  async setUpCuratedLessonWithSkill(options: {
+    topicName: string;
+    subtopicName: string;
+    skillName: string;
+    skillExplanation?: string;
+    misconception?: {
+      name: string;
+      notes: string;
+      feedback: string;
+    };
+    explorationTitle: string;
+    explorationObjective: string;
+    explorationCategory?: string;
+    explorationTag?: string;
+    explorationCardContent?: string;
+    storyTitle: string;
+    storyUrlFragment: string;
+    chapterTitle: string;
+    isFirstTopic?: boolean;
+  }): Promise<string> {
+    await this.createAndPublishTopicWithSkill(
+      options.topicName,
+      options.subtopicName,
+      options.skillName,
+      options.skillExplanation,
+      options.misconception,
+      options.isFirstTopic ?? false
+    );
+
+    const explorationId = await this.createAndPublishCuratedExploration(
+      options.explorationTitle,
+      options.explorationObjective,
+      options.explorationCategory ?? 'Mathematics',
+      options.explorationTag,
+      options.explorationCardContent ??
+        'A birthday cake is cut into equal pieces.'
+    );
+
+    await this.createAndPublishStoryWithChapter(
+      options.storyTitle,
+      options.storyUrlFragment,
+      options.chapterTitle,
+      explorationId,
+      options.topicName
+    );
+
+    return explorationId;
+  }
+
+  /**
+   * Deletes a skill from the Topics and Skills Dashboard.
+   * @param {string} skillName - The description of the skill to delete.
+   */
+  async deleteSkill(skillName: string): Promise<void> {
+    await this.navigateToTopicAndSkillsDashboardPage();
+
+    const isMobileWidth = this.isViewportAtMobileWidth();
+    const skillSelector = isMobileWidth
+      ? mobileSkillSelector
+      : desktopSkillSelector;
+    const skillListItemSelector = isMobileWidth
+      ? mobileSkillListItemSelector
+      : desktopSkillListItemSelector;
+    const skillListItemOptions = isMobileWidth
+      ? mobileSkillListItemOptions
+      : desktopSkillListItemOptions;
+    const deleteSkillButton = isMobileWidth
+      ? mobileDeleteSkillButton
+      : desktopDeleteSkillButton;
+
+    await this.expectElementToBeVisible(skillsTab);
+    await this.clickOnElementWithSelector(skillsTab);
+    await this.waitForPageToFullyLoad();
+
+    const skillRow = this.page
+      .locator(skillListItemSelector)
+      .filter({
+        has: this.page.locator(skillSelector, {
+          hasText: new RegExp(`^\\s*${skillName}\\s*$`),
+        }),
+      })
+      .first();
+    await expect(skillRow).toBeVisible();
+
+    const optionsButton = skillRow.locator(skillListItemOptions);
+    await expect(optionsButton).toBeVisible();
+    await optionsButton.click();
+
+    const deleteButton = skillRow.locator(deleteSkillButton);
+    await expect(deleteButton).toBeVisible();
+    await deleteButton.click();
+
+    const confirmButton = this.page.locator(confirmSkillDeletionButton);
+    await expect(confirmButton).toBeVisible();
+    await confirmButton.click();
+    await expect(confirmButton).toBeHidden();
+  }
+
+  /**
+   * Removes a skill from a subtopic in the topic editor page.
+   */
+  async removeSkillFromSubtopicInTopicEditor(
+    skillName: string,
+    subtopicName: string,
+    topicName: string
+  ): Promise<void> {
+    await this.openTopicEditor(topicName);
+    if (this.isViewportAtMobileWidth()) {
+      await this.clickOnElementWithSelector(subtopicReassignHeader);
+    }
+
+    const subtopicCard = this.page
+      .locator('.subtopics-list-item')
+      .filter({
+        has: this.page.locator('.subtopic-name-card-header', {
+          hasText: subtopicName,
+        }),
+      })
+      .first();
+    await expect(subtopicCard).toBeVisible();
+    if ((await subtopicCard.locator('.subtopic-skill').count()) === 0) {
+      await subtopicCard
+        .locator('.subtopic-name-card-header')
+        .dispatchEvent('click');
+    }
+
+    const skillEntry = subtopicCard
+      .locator('.subtopic-skill')
+      .filter({hasText: skillName})
+      .first();
+    await expect(skillEntry).toBeVisible();
+    await skillEntry.locator('i.fa-ellipsis-v').click();
+
+    const removeOption = this.page
+      .locator('.skill-edit-option')
+      .filter({hasText: 'Remove from subtopic'})
+      .first();
+    await expect(removeOption).toBeVisible();
+    await removeOption.click();
+
+    await this.saveTopicDraft(topicName);
   }
 }
 

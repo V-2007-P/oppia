@@ -35,6 +35,7 @@ const pinIconSelector = '.e2e-test-pin-icon';
 const translatedContentSelector = '.e2e-test-translated-content';
 const reviewModalSelector = '.e2e-test-translation-review-modal';
 const updateTranslationButtonSelector = '.e2e-test-update-translation-button';
+const toastMessageSelector = '.e2e-test-toast-message';
 
 export class TranslationReviewer extends BaseUser {
   /** Verifies that the pin icon is visible in the review dashboard. */
@@ -221,6 +222,121 @@ export class TranslationReviewer extends BaseUser {
     await expect(
       this.page.locator(updateTranslationButtonSelector)
     ).toBeHidden();
+  }
+
+  /**
+   * Verifies the source content shown in the translation review modal.
+   * @param {string} expectedContent - The expected source text.
+   */
+  async expectSourceContentInTranslationReviewToBe(
+    expectedContent: string
+  ): Promise<void> {
+    const sourcePanel = this.page
+      .locator(
+        `${reviewContentContainerSelector} .float-start .oppia-suggestion-review-panel`
+      )
+      .first();
+    await expect(sourcePanel).toBeVisible();
+    await expect(sourcePanel).toHaveText(expectedContent);
+  }
+
+  /**
+   * Closes the translation review modal without resolving another suggestion.
+   */
+  async closeTranslationReviewModal(): Promise<void> {
+    await this.clickOnElementWithSelector(
+      `${reviewModalSelector} button[aria-label="Close"]`
+    );
+    await this.expectReviewModalToBePresent(false);
+  }
+
+  /**
+   * Checks the label on an opportunity card's action button.
+   */
+  async expectOpportunityActionButtonToBe(
+    heading: string,
+    subheading: string,
+    label: string
+  ): Promise<void> {
+    const opportunityItem = await getTranslationOpportunityCard(
+      this.page,
+      heading,
+      subheading
+    );
+    const button = opportunityItem
+      .locator(opportunityTranslateButtonSelector)
+      .first();
+    await expect(button).toHaveText(label);
+  }
+
+  /**
+   * Checks the label of the accept or reject button in the review modal.
+   */
+  async expectReviewButtonLabelToBe(
+    reviewType: 'accept' | 'reject',
+    label: string
+  ): Promise<void> {
+    const buttonSelector =
+      reviewType === 'accept'
+        ? acceptTranslationButtonSelector
+        : rejectTranslationButtonSelector;
+    await expect(this.page.locator(buttonSelector)).toHaveText(label);
+  }
+
+  /**
+   * Submits a translation review and verifies the resulting toast message.
+   */
+  async submitTranslationReviewAndExpectToast(
+    reviewType: 'accept' | 'reject',
+    expectedToastMessage: string,
+    reviewMessage?: string
+  ): Promise<void> {
+    const buttonSelector =
+      reviewType === 'accept'
+        ? acceptTranslationButtonSelector
+        : rejectTranslationButtonSelector;
+    if (reviewMessage) {
+      const commentInput = this.page.locator(reviewCommentInputSelector);
+      await expect(commentInput).toBeVisible();
+      await commentInput.fill(reviewMessage);
+    }
+
+    const reviewContainer = this.page.locator(reviewContentContainerSelector);
+    const initialContent = (await reviewContainer.textContent()) ?? '';
+
+    const actionButton = this.page.locator(buttonSelector);
+    await expect(actionButton).toBeVisible();
+    await actionButton.click();
+
+    const toast = this.page
+      .locator(toastMessageSelector)
+      .filter({hasText: expectedToastMessage})
+      .last();
+    await expect(toast).toBeVisible();
+
+    await this.page.waitForFunction(
+      ({
+        modalSel,
+        contentSel,
+        prevContent,
+      }: {
+        modalSel: string;
+        contentSel: string;
+        prevContent: string;
+      }) => {
+        const modal = document.querySelector(modalSel);
+        if (!modal) {
+          return true;
+        }
+        const content = document.querySelector(contentSel);
+        return (content?.textContent ?? '') !== prevContent;
+      },
+      {
+        modalSel: reviewModalSelector,
+        contentSel: reviewContentContainerSelector,
+        prevContent: initialContent,
+      }
+    );
   }
 }
 
