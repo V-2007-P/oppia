@@ -38,6 +38,7 @@ const activeModalBackdropSelector = '.modal-backdrop, ngb-modal-window, .modal';
 const feedbackTableMySuggestionsLessonTitle =
   '.e2e-test-my-suggestions-lesson-title';
 
+test.describe.configure({mode: 'serial'});
 test.describe('Logged-in User', function () {
   let loggedInLearner: LoggedInUser & LoggedOutUser;
   let releaseCoordinator: ReleaseCoordinator;
