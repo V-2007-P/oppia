@@ -581,6 +581,26 @@ export class CurriculumAdmin extends TopicManager {
   }
 
   /**
+   * Navigates to the skills tab of the Topics and Skills Dashboard and
+   * creates a new skill with the given description and review material.
+   * @param {string} skillName - The description of the skill.
+   * @param {string} reviewMaterial - The review material text content.
+   */
+  async createSkillFromSkillsDashboard(
+    skillName: string,
+    reviewMaterial: string
+  ): Promise<void> {
+    const skillButtonSelector = this.isViewportAtMobileWidth()
+      ? '.e2e-test-mobile-create-skill-button-secondary'
+      : '.e2e-test-create-skill-button-circle';
+    await this.navigateToTopicAndSkillsDashboardPage();
+    await this.navigateToSkillsTab();
+    await this.expectElementToBeVisible(skillButtonSelector);
+    await this.clickOnElementWithSelector(skillButtonSelector);
+    await this.fillSkillInfoAndSubmit(skillName, reviewMaterial);
+  }
+
+  /**
    * Clicks on the edit button of the review material section of a skill,
    * which opens the rich text editor.
    */
