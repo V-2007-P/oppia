@@ -308,7 +308,6 @@ export const FILEPATHS = {
     __dirname,
     '../../data/banners/banner-HiRes.png'
   ),
-  SAMPLE_TEST_PDF: path.resolve(__dirname, '../../data/sample_test.pdf'),
 } as const;
 
 // Blog Rights.

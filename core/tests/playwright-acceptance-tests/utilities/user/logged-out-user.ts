@@ -109,12 +109,6 @@ const reportIssueOtherChipSelector = '.e2e-test-report-issue-other-chip';
 const technicalLogsSelector = '.e2e-test-technical-logs';
 const technicalLogsLabelSelector = '.e2e-test-technical-logs-label';
 const imageRecieverFeedbackComponentSelector = '.e2e-test-photo-upload-input';
-const reportWebsiteIssueLink = '.e2e-test-report-website-issue-link';
-const feedbackCaptchaContainer = '.e2e-test-feedback-captcha-container';
-const cancelFeedbackUploadButtonSelector =
-  '.e2e-test-cancel-feedback-upload-button';
-const feedbackScreenshotPreviewSelector =
-  '.e2e-test-feedback-screenshot-preview';
 const feedbackModalSubHeader = '.e2e-test-modal-subHeader';
 const feedbackModalMicrocopy = '.e2e-test-lesson-feedback-microcopy';
 const shareExplorationButtonSelector = '.e2e-test-share-exploration-button';
@@ -5445,64 +5439,6 @@ export class LoggedOutUser extends BaseUser {
   }
 
   /**
-   * Navigates to the About page.
-   */
-  async navigateToAboutPage(): Promise<void> {
-    await this.goto(aboutUrl);
-  }
-
-  /**
-   * Waits for the Cloudflare Turnstile iframe to finish loading.
-   */
-  private async waitForTurnstileFrameToLoad(): Promise<void> {
-    const maxWaitMsecs = 20000;
-    const pollIntervalMsecs = 500;
-    const startTime = Date.now();
-
-    while (Date.now() - startTime < maxWaitMsecs) {
-      const turnstileFrame = this.page
-        .frames()
-        .find(frame => frame.url().includes('challenges.cloudflare.com'));
-
-      if (turnstileFrame) {
-        return;
-      }
-
-      await this.page.waitForTimeout(pollIntervalMsecs);
-    }
-
-    throw new Error(
-      'The Cloudflare Turnstile iframe did not finish loading within the expected time.'
-    );
-  }
-
-  /**
-   * Waits until Turnstile has produced a response token.
-   */
-  async waitForTurnstileTokenIfPresent(): Promise<void> {
-    const captchaContainerIsPresent = await this.page.evaluate(
-      (selector: string) => document.querySelector(selector) !== null,
-      feedbackCaptchaContainer
-    );
-
-    if (!captchaContainerIsPresent) {
-      return;
-    }
-
-    await this.page.waitForFunction(
-      () => {
-        const responseInput = document.querySelector(
-          '[name="cf-turnstile-response"]'
-        ) as HTMLInputElement | HTMLTextAreaElement | null;
-
-        return Boolean(responseInput?.value);
-      },
-      undefined,
-      {timeout: 60000}
-    );
-  }
-
-  /**
    * Expects the technical log to be present in the feedback modal.
    * @param {boolean} shouldBePresent - Whether the technical log should be present.
    */
@@ -5567,13 +5503,6 @@ export class LoggedOutUser extends BaseUser {
   }
 
   /**
-   * Clears the feedback text area.
-   */
-  async clearFeedbackTextArea(): Promise<void> {
-    return await this.clearAllTextFrom(feedbackModaltextarea);
-  }
-
-  /**
    * Submits feedback text in the feedback textarea.
    * @param {string} feedback - The feedback to submit.
    */
@@ -5589,25 +5518,6 @@ export class LoggedOutUser extends BaseUser {
   async addFeedbackScreenshot(picturePath: string): Promise<void> {
     await this.expectElementToBeVisible(imageRecieverFeedbackComponentSelector);
     await this.uploadFile(picturePath);
-  }
-
-  /**
-   * Opens the report a site issue modal from the global footer.
-   * @param {boolean} isUserLoggedIn - Whether the user is logged in or not.
-   */
-  async openReportASiteIssueModalFromGlobalFooter(
-    isUserLoggedIn: boolean
-  ): Promise<void> {
-    await this.scrollToBottomOfPage();
-    await this.expectElementToBeVisible(reportWebsiteIssueLink, true);
-    await this.clickOnElementWithSelector(reportWebsiteIssueLink);
-    await this.expectModalTitleToBe('Report a Website Issue');
-    await this.expectElementToBeVisible(commonModalBodySelector);
-    await this.expectElementToBeVisible(feedbackModaltextarea);
-    if (!isUserLoggedIn) {
-      await this.expectElementToBeVisible(feedbackCaptchaContainer);
-      await this.waitForTurnstileFrameToLoad();
-    }
   }
 
   /**
@@ -5629,6 +5539,7 @@ export class LoggedOutUser extends BaseUser {
     await this.expectElementToBeVisible(feedbackModalMicrocopy);
     await this.expectTextContentToContain(feedbackModalMicrocopy, expectedText);
   }
+
   /**
    * Checks if the feedback textarea placeholder matches the expected text.
    * @param {string} expectedPlaceholder - Expected placeholder text of the textarea.
@@ -5671,24 +5582,6 @@ export class LoggedOutUser extends BaseUser {
       screenshotDropZoneSelector,
       expectedText
     );
-  }
-  /**
-   * Checks if the feedback screenshot preview is present.
-   * @param {boolean} shouldBePresent - Whether the feedback screenshot preview should be present.
-   */
-  async expectFeedbackScreenshotPreviewToBePresent(
-    shouldBePresent: boolean
-  ): Promise<void> {
-    await this.expectElementToBeVisible(
-      feedbackScreenshotPreviewSelector,
-      shouldBePresent
-    );
-    if (shouldBePresent) {
-      await this.expectElementToBeVisible(
-        cancelFeedbackUploadButtonSelector,
-        shouldBePresent
-      );
-    }
   }
 }
 
