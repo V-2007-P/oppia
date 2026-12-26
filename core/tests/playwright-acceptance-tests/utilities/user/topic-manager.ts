@@ -1324,7 +1324,10 @@ export class TopicManager extends BaseUser {
    * @param {string} storyName - The name of the story.
    * @param {string} topicName - Optional topic name to open first.
    */
-  async openStoryEditor(storyName: string, topicName?: string): Promise<void> {
+  async openStoryEditorInTopicEditorPage(
+    storyName: string,
+    topicName?: string
+  ): Promise<void> {
     if (topicName) {
       await this.openTopicEditor(topicName);
     }
@@ -1404,7 +1407,7 @@ export class TopicManager extends BaseUser {
     topicName?: string
   ): Promise<void> {
     if (storyName) {
-      await this.openStoryEditor(storyName, topicName);
+      await this.openStoryEditorInTopicEditorPage(storyName, topicName);
     }
 
     await this.expectChapterListIsVisible();
@@ -1633,7 +1636,7 @@ export class TopicManager extends BaseUser {
     storyName: string,
     topicName: string
   ): Promise<void> {
-    await this.openStoryEditor(storyName, topicName);
+    await this.openStoryEditorInTopicEditorPage(storyName, topicName);
 
     if (this.isViewportAtMobileWidth()) {
       await this.waitForStaticAssetsToLoad();
