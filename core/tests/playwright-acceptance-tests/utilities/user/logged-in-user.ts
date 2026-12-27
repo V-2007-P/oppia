@@ -176,6 +176,12 @@ const commonLessonCardContainerSelector =
   '.e2e-test-redesigned-lesson-card-container';
 const commonlessonTitleSelector = '.e2e-test-lesson-title';
 const lessonTitleSelector = 'p.mb-0';
+const circleProgressElementSelector = 'circle-progress';
+const resumeLessonButtonSelector = '.e2e-test-resume-lesson-btn';
+const classroomNewChapterSelector = '.classroom-new-chapter';
+const availableChapters = '.e2e-test-available-chapters';
+const comingSoonChaptersListSelector = '.e2e-test-coming-soon-chapters';
+const chapterSelector = '.e2e-test-chapter-title';
 
 // Common > Lesson Card (story viewer / goal detail).
 // Lessons are rendered inside the expanded goal list (goal-list-story-nodes).
@@ -2605,6 +2611,222 @@ export class LoggedInUser extends BaseUser {
       showMessage(`Exploration with title ${title} is present.`);
     } else {
       throw new Error(`Exploration with title ${title} is not present.`);
+    }
+  }
+
+  /**
+   * Resumes the specified lesson from the learner dashboard.
+   * @param {string} lessonTitle - The title of the lesson to resume.
+   */
+  async resumeLessonFromLearnerDashboard(lessonTitle: string): Promise<void> {
+    await this.expectElementToBeVisible(commonLessonCardContainerSelector);
+    const lessonCards = await this.page.$$(commonLessonCardContainerSelector);
+
+    for (const lessonCard of lessonCards) {
+      const lessonTitleText = await lessonCard.$eval(
+        commonlessonTitleSelector,
+        (el: Element) => el.textContent
+      );
+
+      if (!lessonTitleText || lessonTitleText !== lessonTitle) {
+        continue;
+      }
+
+      const resumeLessonButton = await lessonCard.$(resumeLessonButtonSelector);
+      await resumeLessonButton?.click();
+      await this.expectElementToBeVisible(resumeLessonButtonSelector, false);
+      return;
+    }
+    throw new Error(`Lesson not found: ${lessonTitle}`);
+  }
+
+  /**
+   * Verifies the lesson cards in the "Continue where you left off" section.
+   * @param {string[]} lessonTitles - The expected lesson card titles.
+   */
+  async expectContinueWhereYouLeftOffSectionToContainLessonCards(
+    lessonTitles: string[]
+  ): Promise<void> {
+    const context = await this.expectElementToBeVisible(
+      continueFromWhereLeftOffSectionInRedesignedDashboardSelector
+    );
+    if (!context) {
+      throw new Error('Continue Where You Left Off Section not found.');
+    }
+
+    for (const lessonTitle of lessonTitles) {
+      await this.expectLessonCardToBePresent(lessonTitle, context);
+    }
+  }
+
+  /**
+   * Verifies the lesson progress percentage on the redesigned dashboard.
+   * @param {string} lessonTitle - The lesson title.
+   * @param {string} progress - The expected progress text (e.g. "100%").
+   */
+  async expectLessonProgressInRedesignedDashboardToBe(
+    lessonTitle: string,
+    progress: string
+  ): Promise<void> {
+    await this.waitForPageToFullyLoad();
+    await this.expectElementToBeVisible(lessonCardContainer);
+    const lessonCards = await this.page.$$(lessonCardContainer);
+
+    for (const lessonCard of lessonCards) {
+      const lessonTitleText = await lessonCard.$eval(
+        lessonTitleSelector,
+        (el: Element) => el.textContent
+      );
+      if (!lessonTitleText || lessonTitleText !== lessonTitle) {
+        continue;
+      }
+      const currentProgress = await lessonCard.$eval(
+        circleProgressElementSelector,
+        (el: Element) => el.textContent
+      );
+      expect(currentProgress).toBe(progress.toString());
+      return;
+    }
+    throw new Error(`Lesson not found: ${lessonTitle}`);
+  }
+
+  /**
+   * Verifies that the specified chapter card displays the "New" label.
+   * @param {string} chapterName - The name of the lesson/chapter.
+   */
+  async expectLessonCardToHaveNewLabel(chapterName: string): Promise<void> {
+    await this.expectElementToBeVisible(chapterSelector);
+    const chapterCards = await this.page.$$(chapterSelector);
+
+    for (const titleHandle of chapterCards) {
+      const titleText = await titleHandle.evaluate((el: Element) =>
+        (el.textContent || '').replace(/\s+/g, ' ').trim()
+      );
+
+      if (titleText.includes(chapterName)) {
+        const containerHandle = await titleHandle.evaluateHandle(
+          (el: Element) =>
+            el.closest('.chapter-title') ||
+            el.closest('.chapter-text') ||
+            el.parentElement
+        );
+        const container = containerHandle.asElement();
+        if (!container) {
+          continue;
+        }
+
+        const newLabelHandle = await container.$(classroomNewChapterSelector);
+        if (!newLabelHandle) {
+          throw new Error(
+            `Lesson "${chapterName}" found but does NOT have a new label`
+          );
+        }
+        showMessage(`Lesson "${chapterName}" has a new label`);
+        return;
+      }
+    }
+
+    throw new Error(`Lesson "${chapterName}" not found`);
+  }
+
+  /**
+   * Verifies that the specified lesson card in a dashboard section displays "New".
+   * @param {string} sectionName - The dashboard section title.
+   * @param {string} chapterName - The name of the lesson.
+   */
+  async expectLessonCardInSectionToHaveNewLabel(
+    sectionName: string,
+    chapterName: string
+  ): Promise<void> {
+    const subsectionElement =
+      await this.findSubsectionElementBasedOnTitle(sectionName);
+    const lessonCardElement = await this.findChildElementInParent(
+      subsectionElement,
+      learnerDashSelectors.lessonCard,
+      chapterName
+    );
+
+    if (!lessonCardElement) {
+      throw new Error(`Lesson "${chapterName}" not found`);
+    }
+
+    const newLabelHandle = await lessonCardElement.$(
+      classroomNewChapterSelector
+    );
+    if (!newLabelHandle) {
+      throw new Error(
+        `Lesson "${chapterName}" found but does NOT have a new label`
+      );
+    }
+
+    showMessage(
+      `Lesson "${chapterName}" has a new label in "${sectionName}" section`
+    );
+  }
+
+  /**
+   * Verifies that the lesson card in "Lessons in progress" has the "New" label.
+   * @param {string} chapterName - The name of the lesson.
+   */
+  async expectInProgressLessonCardToHaveNewLabel(
+    chapterName: string
+  ): Promise<void> {
+    await this.expectLessonCardInSectionToHaveNewLabel(
+      'Lessons in progress',
+      chapterName
+    );
+  }
+
+  /**
+   * Verifies that the lesson card in "Recommended for you" has the "New" label.
+   * @param {string} chapterName - The name of the lesson.
+   */
+  async expectRecommendedLessonCardToHaveNewLabel(
+    chapterName: string
+  ): Promise<void> {
+    await this.expectLessonCardInSectionToHaveNewLabel(
+      'Recommended for you',
+      chapterName
+    );
+  }
+
+  /**
+   * Verifies that the available chapters list contains all specified chapters.
+   * @param {string[]} chapterNames - The expected chapter names.
+   */
+  async expectChaptersInAvailableChapterList(
+    chapterNames: string[]
+  ): Promise<void> {
+    for (const chapterName of chapterNames) {
+      await expect(
+        this.page
+          .locator(`${availableChapters} ${chapterSelector}`)
+          .filter({hasText: chapterName, visible: true})
+          .first()
+      ).toBeVisible({timeout: 15000});
+      showMessage(`Chapter "${chapterName}" found in Available list.`);
+    }
+
+    showMessage(
+      'All specified chapters are present in the available chapters list.'
+    );
+  }
+
+  /**
+   * Verifies that the coming soon chapters list contains all specified chapters.
+   * @param {string[]} chapterNames - The expected chapter names.
+   */
+  async comingSoonLessonListHasChapters(chapterNames: string[]): Promise<void> {
+    for (const chapterName of chapterNames) {
+      await expect(
+        this.page
+          .locator(`${comingSoonChaptersListSelector} ${chapterSelector}`)
+          .filter({hasText: chapterName, visible: true})
+          .first()
+      ).toBeVisible();
+      showMessage(
+        `Chapter "${chapterName}" found in coming soon chapters list`
+      );
     }
   }
 }

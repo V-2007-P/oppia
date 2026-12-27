@@ -149,6 +149,20 @@ const mobileSaveStoryChangesDropdown =
   'div.navbar-mobile-options .e2e-test-mobile-changes-dropdown';
 const mobilePublishStoryButton =
   'div.navbar-mobile-options .e2e-test-mobile-publish-button';
+const mobileReadyToPublishButton = '.ready-to-publish-mobile-option';
+const markAsReadyToPublishButton = '.e2e-test-mark-as-ready-to-publish-button';
+const publishChapterButton = '.e2e-test-publish-chapters-button';
+const publishUptoChaptersDropdownSelector =
+  'select.e2e-test-publish-up-to-chapter-dropdown';
+const chapterTitleSelector = '.e2e-test-chapter-title';
+const chapterDescriptionField = '.e2e-test-add-chapter-description';
+const chapterEditorContainerSelector = '.e2e-test-chapter-editor';
+const outlineEditorInput = '.e2e-test-rte';
+const saveOutlineButton = '.e2e-test-node-outline-save-button';
+const finalizeOutlineCheckbox = '.e2e-test-finalize-outline';
+const addAcquiredSkillButton = '.e2e-test-add-acquired-skill';
+const mobileAcquiredSkillsSectionBodySelector =
+  '.e2e-test-section-body-acquired-skills';
 const addChapterButton = 'button.e2e-test-add-chapter-button';
 const newChapterTitleField = 'input.e2e-test-new-chapter-title-field';
 const newChapterExplorationIdField = 'input.e2e-test-chapter-exploration-input';
@@ -2033,6 +2047,220 @@ export class TopicManager extends BaseUser {
       .locator(isMobile ? mobileDeleteSkillButton : desktopDeleteSkillButton);
     await expect(deleteButtonLocator).toHaveCount(0);
     showMessage(`Delete button is not available in the skill "${skillName}".`);
+  }
+
+  /**
+   * Expands a collapsible skill section in the mobile story chapter editor.
+   * @param {'Prerequisite Skills' | 'Acquired Skills'} header - Section header.
+   */
+  async expandHeaderInMobile(
+    header: 'Prerequisite Skills' | 'Acquired Skills'
+  ): Promise<void> {
+    if (!this.isViewportAtMobileWidth()) {
+      showMessage('Skipping test as the viewport is not mobile');
+      return;
+    }
+
+    const simplifiedHeader = header.replace(' ', '-').toLowerCase();
+    const headerSelector = `.e2e-test-section-header-${simplifiedHeader}`;
+    const bodySelector = `.e2e-test-section-body-${simplifiedHeader}`;
+
+    if (await this.isElementVisible(bodySelector, true, 1000)) {
+      showMessage(`Skipping test as the ${header} section is already expanded`);
+      return;
+    }
+
+    await this.expectElementToBeVisible(headerSelector);
+    await this.clickOnElementWithSelector(headerSelector);
+    await this.expectElementToBeVisible(bodySelector);
+  }
+
+  /**
+   * Ensures the acquired skills section is expanded in the mobile viewport.
+   */
+  async expectMobileAcquiredSkillsSectionIsVisible(): Promise<void> {
+    if (!this.isViewportAtMobileWidth()) {
+      return;
+    }
+
+    const isVisible = await this.isElementVisible(
+      mobileAcquiredSkillsSectionBodySelector,
+      true,
+      1000
+    );
+    if (isVisible) {
+      return;
+    }
+
+    await this.expandHeaderInMobile('Acquired Skills');
+    await this.expectElementToBeVisible(
+      mobileAcquiredSkillsSectionBodySelector
+    );
+  }
+
+  /**
+   * Adds an acquired skill to the currently open chapter in the story editor.
+   * @param {string} skillName - The name of the skill to add.
+   */
+  async addAcquiredSkill(skillName: string): Promise<void> {
+    await this.expectElementToBeVisible(chapterEditorContainerSelector);
+    await this.scrollToBottomOfPage();
+    await this.waitForPageToFullyLoad();
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectMobileAcquiredSkillsSectionIsVisible();
+      const mobileBody = this.page.locator(
+        mobileAcquiredSkillsSectionBodySelector
+      );
+      await expect(mobileBody).toBeVisible();
+      const addButton = mobileBody.locator(addAcquiredSkillButton).first();
+      await expect(addButton).toBeVisible();
+      await expect(addButton).toBeEnabled();
+      await addButton.scrollIntoViewIfNeeded();
+      await addButton.click();
+      await this.fillSkillNameInSkillSelectionModal(skillName);
+      await this.selectSkillAndClickOnDoneInSkillSelectionModal(skillName);
+      return;
+    }
+
+    const desktopButton = this.page
+      .locator(addAcquiredSkillButton)
+      .filter({visible: true})
+      .first();
+    await expect(desktopButton).toBeVisible();
+    await expect(desktopButton).toBeEnabled();
+    await desktopButton.click();
+    await this.fillSkillNameInSkillSelectionModal(skillName);
+    await this.selectSkillAndClickOnDoneInSkillSelectionModal(skillName);
+  }
+
+  /**
+   * Clicks the "Mark as Ready to Publish" button in desktop or mobile view.
+   */
+  async clickReadyToPublishButton(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileSaveStoryChangesDropdown);
+      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
+      await this.expectElementToBeVisible(mobileReadyToPublishButton);
+      await this.clickOnElementWithSelector(mobileReadyToPublishButton);
+    } else {
+      await this.expectElementToBeVisible(markAsReadyToPublishButton);
+      await this.clickOnElementWithSelector(markAsReadyToPublishButton);
+      await this.expectElementToBeVisible(markAsReadyToPublishButton, false);
+    }
+  }
+
+  /**
+   * Opens the story editor and marks the specified chapter as ready to publish.
+   * @param {string} chapterName - The chapter title.
+   * @param {string} storyName - The story title.
+   * @param {string} topicName - The topic name.
+   * @param {string} [skillName='Place Values skills'] - Acquired skill name.
+   */
+  async readyToPublish(
+    chapterName: string,
+    storyName: string,
+    topicName: string,
+    skillName: string = 'Place Values skills'
+  ): Promise<void> {
+    await this.openStoryEditor(storyName, topicName);
+    await this.waitForPageToFullyLoad();
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileCollapsibleCardHeaderSelector);
+      const elements = await this.page.$$(mobileCollapsibleCardHeaderSelector);
+      if (elements.length < 2) {
+        throw new Error('Not enough collapsible headers found.');
+      }
+      await elements[1].click();
+    }
+
+    await this.expectElementToBeVisible(chapterTitleSelector);
+    const chapterLocator = this.page
+      .locator(chapterTitleSelector)
+      .filter({hasText: new RegExp(`^\\s*${chapterName}\\s*$`)})
+      .first();
+    await expect(chapterLocator).toBeVisible();
+    await chapterLocator.click();
+    await this.waitForStaticAssetsToLoad();
+    await this.expectElementToBeVisible(chapterEditorContainerSelector);
+    showMessage(`Chapter ${chapterName} opened in chapter editor.`);
+
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileCollapsibleCardHeaderSelector);
+      const elements = await this.page.$$(mobileCollapsibleCardHeaderSelector);
+      if (elements.length < 5) {
+        throw new Error('Not enough collapsible headers found.');
+      }
+      await elements[4].click();
+      await elements[3].click();
+      await elements[2].click();
+      await elements[1].click();
+    }
+
+    await this.typeInInputField(
+      chapterDescriptionField,
+      'This is a chapter description.'
+    );
+    await this.setNodePlannedPublicationDate();
+    await this.typeInInputField(outlineEditorInput, 'This is an outline.');
+    await this.clickOnElementWithSelector(saveOutlineButton);
+    await this.clickOnElementWithSelector(finalizeOutlineCheckbox);
+    await this.addAcquiredSkill(skillName);
+
+    await this.saveStoryDraft();
+    await this.clickReadyToPublishButton();
+    showMessage(`Chapter ${chapterName} marked as ready to publish.`);
+  }
+
+  /**
+   * Selects the target chapter value from the "Publish up to chapters" dropdown.
+   * @param {string} dropdownValue - The option value to select.
+   */
+  async publishStoryDraftChapterUpto(dropdownValue: string): Promise<void> {
+    await this.waitForPageToFullyLoad();
+    if (this.isViewportAtMobileWidth()) {
+      await this.expectElementToBeVisible(mobileCollapsibleCardHeaderSelector);
+      const elements = await this.page.$$(mobileCollapsibleCardHeaderSelector);
+      if (elements.length < 2) {
+        throw new Error('Not enough collapsible headers found.');
+      }
+      await elements[1].click();
+    }
+    const dropdown = this.page.locator(publishUptoChaptersDropdownSelector);
+    await expect(dropdown).toBeVisible();
+    await dropdown.selectOption({value: dropdownValue});
+    await expect(dropdown).toHaveValue(dropdownValue);
+  }
+
+  /**
+   * Publishes the draft of a serial chapter.
+   */
+  async publishStoryDraftSerialChapter(): Promise<void> {
+    if (this.isViewportAtMobileWidth()) {
+      await this.clickOnElementWithSelector(mobileOptionsSelector);
+      await this.expectElementToBeVisible(mobileSaveStoryChangesDropdown);
+      await this.clickOnElementWithSelector(mobileSaveStoryChangesDropdown);
+      await this.expectElementToBeVisible(mobilePublishStoryButton);
+      await this.clickOnElementWithSelector(mobilePublishStoryButton);
+    } else {
+      await this.waitForElementToBeClickable(publishChapterButton);
+      await this.clickOnElementWithSelector(publishChapterButton);
+    }
+  }
+
+  /**
+   * Opens the story editor and publishes chapters up to the given dropdown value.
+   * @param {string} storyName - The story title.
+   * @param {string} topicName - The topic name.
+   * @param {string} dropdownValue - The option value to select.
+   */
+  async publishChapter(
+    storyName: string,
+    topicName: string,
+    dropdownValue: string
+  ): Promise<void> {
+    await this.openStoryEditor(storyName, topicName);
+    await this.publishStoryDraftChapterUpto(dropdownValue);
+    await this.publishStoryDraftSerialChapter();
   }
 }
 export let TopicManagerFactory = (page: Page): TopicManager => {

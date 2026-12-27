@@ -27,6 +27,8 @@ const backgroundBanner = '.oppia-background-image';
 const libraryBanner = '.e2e-test-library-banner';
 
 const toastMessageSelector = '.e2e-test-toast-message';
+const plannedPublicationDateInput = '.e2e-test-planned-publication-date-input';
+const chapterTitleSelector = '.e2e-test-chapter-title';
 
 const VIEWPORT_WIDTH_BREAKPOINTS = testConstants.ViewportWidthBreakpoints;
 
@@ -1582,6 +1584,119 @@ export class BaseUser {
     showMessage(
       `Element ${elementDesc} did not stabilize within ${timeout} ms`
     );
+  }
+
+  /**
+   * Converts a date string to ISO YYYY-MM-DD format.
+   * @param {string} dateString - The date string to convert.
+   */
+  private toISODate(dateString: string): string {
+    const date = new Date(dateString);
+
+    if (isNaN(date.getTime())) {
+      throw new Error(`Invalid date string: ${dateString}`);
+    }
+
+    return date.toISOString().split('T')[0];
+  }
+
+  /**
+   * Sets the planned publication date for a chapter three days in the future.
+   */
+  async setNodePlannedPublicationDate(): Promise<void> {
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 3);
+    const dateString = futureDate.toLocaleDateString('en-US');
+    const isoDate = this.toISODate(dateString);
+    await this.expectElementToBeVisible(plannedPublicationDateInput);
+    await this.page.$eval(
+      plannedPublicationDateInput,
+      (el: Element, value: string) => {
+        const input = el as HTMLInputElement;
+        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          'value'
+        )?.set;
+
+        nativeInputValueSetter?.call(input, value);
+
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        input.dispatchEvent(new Event('blur', {bubbles: true}));
+      },
+      isoDate
+    );
+    showMessage('Planned publication date is set to: ' + isoDate);
+  }
+
+  /**
+   * Finds a chapter title element by its name.
+   * @param {string} chapterName - The name of the chapter to search for.
+   */
+  private async getChapterByName(
+    chapterName: string
+  ): Promise<ElementHandle<Element>> {
+    await this.expectElementToBeVisible(chapterTitleSelector);
+    const chapters = await this.page.$$(chapterTitleSelector);
+
+    for (const chapter of chapters) {
+      if (!(await chapter.isVisible())) {
+        continue;
+      }
+      const text = await this.page.evaluate(
+        (el: Element) => el.textContent?.trim(),
+        chapter
+      );
+
+      if (text?.includes(chapterName)) {
+        return chapter;
+      }
+    }
+
+    throw new Error(`Chapter with name "${chapterName}" not found`);
+  }
+
+  /**
+   * Verifies whether a chapter is clickable and navigates when clicked.
+   * @param {string} chapterName - The name of the chapter.
+   * @param {boolean} [shouldBeNavigable=true] - Expected navigable state.
+   */
+  async expectChapterToBeNavigable(
+    chapterName: string,
+    shouldBeNavigable: boolean = true
+  ): Promise<void> {
+    const chapterElement = await this.getChapterByName(chapterName);
+    const currentUrl = this.page.url();
+
+    if (shouldBeNavigable) {
+      await Promise.all([
+        this.page.waitForURL(url => url.href !== currentUrl),
+        chapterElement.click(),
+      ]);
+      await this.waitForNetworkIdle();
+    } else {
+      await chapterElement.click({force: true});
+      await this.page.waitForTimeout(2000);
+    }
+
+    const newUrl = this.page.url();
+    const didNavigate = newUrl !== currentUrl;
+
+    if (shouldBeNavigable && !didNavigate) {
+      throw new Error(
+        `Chapter "${chapterName}" did not navigate but expected to.`
+      );
+    }
+
+    if (!shouldBeNavigable && didNavigate) {
+      throw new Error(
+        `Chapter "${chapterName}" navigated but expected not to.`
+      );
+    }
+
+    if (didNavigate) {
+      await this.page.goBack({waitUntil: 'networkidle'});
+    }
   }
 }
 
