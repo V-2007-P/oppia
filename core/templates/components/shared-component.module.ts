@@ -45,7 +45,7 @@ import {DragDropModule} from '@angular/cdk/drag-drop';
 // Components.
 import {AudioBarComponent} from 'pages/exploration-player-page/current-lesson-player/layout-directives/audio-bar.component';
 import {DeleteAnswerGroupModalComponent} from 'pages/exploration-editor-page/editor-tab/templates/modal-templates/delete-answer-group-modal.component';
-import {ExplorationEmbedButtonModalComponent} from './button-directives/exploration-embed-button-modal.component';
+import {SummaryTilesModule} from './summary-tile/summary-tile.module';
 import {CheckpointCelebrationModalComponent} from './checkpoint-celebration-modal/checkpoint-celebration-modal.component';
 import {BackgroundBannerModule} from './common-layout-directives/common-elements/background-banner.module';
 import {AttributionGuideComponent} from './common-layout-directives/common-elements/attribution-guide.component';
@@ -53,16 +53,13 @@ import {LazyLoadingComponent} from './common-layout-directives/common-elements/l
 import {KeyboardShortcutHelpModalComponent} from 'components/keyboard-shortcut-help/keyboard-shortcut-help-modal.component';
 import {StateSkillEditorComponent} from 'components/state-editor/state-skill-editor/state-skill-editor.component';
 import {SelectSkillModalComponent} from './skill-selector/select-skill-modal.component';
-import {SharingLinksComponent} from './common-layout-directives/common-elements/sharing-links.component';
 import {SkillSelectorComponent} from './skill-selector/skill-selector.component';
 import {ProfileLinkImageComponent} from 'components/profile-link-directives/profile-link-image.component';
 import {ProfileLinkTextComponent} from 'components/profile-link-directives/profile-link-text.component';
 import {AudioFileUploaderComponent} from './forms/custom-forms-directives/audio-file-uploader.component';
 import {ThumbnailDisplayComponent} from './forms/custom-forms-directives/thumbnail-display.component';
 import {SkillMasteryViewerComponent} from './skill-mastery/skill-mastery.component';
-import {ExplorationSummaryTileComponent} from './summary-tile/exploration-summary-tile.component';
 import {PracticeTabComponent} from 'pages/topic-viewer-page/deprecations/practice-tab/practice-tab.component';
-import {CollectionSummaryTileComponent} from './summary-tile/collection-summary-tile.component';
 import {TakeBreakModalComponent} from 'pages/exploration-player-page/new-lesson-player/conversation-skin-components/conversation-display-components/take-break-modal.component';
 import {TopicsAndSkillsDashboardNavbarBreadcrumbComponent} from 'pages/topics-and-skills-dashboard-page/navbar/topics-and-skills-dashboard-navbar-breadcrumb.component';
 import {ThreadTableComponent} from 'pages/exploration-editor-page/feedback-tab/thread-table/thread-table.component';
@@ -72,8 +69,6 @@ import {OutcomeFeedbackEditorComponent} from './state-directives/outcome-editor/
 import {OnScreenKeyboardComponent} from './on-screen-keyboard/on-screen-keyboard.component';
 import {RubricsEditorComponent} from './rubrics-editor/rubrics-editor.component';
 import {CreateNewSkillModalComponent} from 'pages/topics-and-skills-dashboard-page/modals/create-new-skill-modal.component';
-import {CreateActivityModalComponent} from 'pages/creator-dashboard-page/modal-templates/create-activity-modal.component';
-import {UploadActivityModalComponent} from 'pages/creator-dashboard-page/modal-templates/upload-activity-modal.component';
 import {ThumbnailUploaderComponent} from './forms/custom-forms-directives/thumbnail-uploader.component';
 import {EditThumbnailModalComponent} from './forms/custom-forms-directives/edit-thumbnail-modal.component';
 import {CorrectnessFooterComponent} from 'pages/exploration-player-page/current-lesson-player/layout-directives/correctness-footer.component';
@@ -180,7 +175,6 @@ import {AutoTranslationConfirmationModalComponent} from 'pages/contributor-dashb
 
 // Pipes.
 import {StringUtilityPipesModule} from 'filters/string-utility-filters/string-utility-pipes.module';
-import {SummarizeNonnegativeNumberPipe} from 'filters/summarize-nonnegative-number.pipe';
 
 // Services.
 import {AuthService} from 'services/auth.service';
@@ -251,6 +245,7 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     SharedFormsModule,
     RecommendationsModule,
     StringUtilityPipesModule,
+    SummaryTilesModule,
     AngularFireModule.initializeApp(AuthService.firebaseConfig),
     AngularFireAuthModule,
     MatProgressSpinnerModule,
@@ -296,7 +291,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     PlayerHeaderComponent,
     LessonExitModalComponent,
     CreateNewSkillModalComponent,
-    CreateActivityModalComponent,
     CustomizeInteractionModalComponent,
     DeleteAnswerGroupModalComponent,
     DeleteHintModalComponent,
@@ -310,12 +304,9 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     DisplayHintModalComponent,
     DisplayNewHintModalComponent,
     ExplorationFooterComponent,
-    ExplorationSummaryTileComponent,
     FilteredChoicesFieldComponent,
     FeedbackPopupComponent,
     PracticeTabComponent,
-    CollectionSummaryTileComponent,
-    ExplorationEmbedButtonModalComponent,
     CheckpointCelebrationModalComponent,
     HintAndSolutionButtonsComponent,
     HintSolutionAndConceptCardDisplayComponent,
@@ -345,7 +336,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     RubricsEditorComponent,
     ScoreRingComponent,
     SelectSkillModalComponent,
-    SharingLinksComponent,
     ShareLessonModalComponent,
     SkillSelectorComponent,
     SkillMasteryViewerComponent,
@@ -366,8 +356,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     ThreadTableComponent,
     TopicsAndSkillsDashboardNavbarBreadcrumbComponent,
     TutorCardComponent,
-    SummarizeNonnegativeNumberPipe,
-    UploadActivityModalComponent,
     PreviewThumbnailComponent,
     AddOrUpdateSolutionModalComponent,
     QuestionMisconceptionSelectorComponent,
@@ -461,6 +449,7 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     OppiaCkEditorCopyToolBarModule,
     SharedFormsModule,
     StringUtilityPipesModule,
+    SummaryTilesModule,
     // Components, directives, and pipes.
     AttributionGuideComponent,
     AudioBarComponent,
@@ -487,7 +476,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     NewEndChapterConfettiComponent,
     CreateNewSkillModalComponent,
     PlayerHeaderComponent,
-    CreateActivityModalComponent,
     CustomizeInteractionModalComponent,
     DeleteAnswerGroupModalComponent,
     DeleteHintModalComponent,
@@ -501,14 +489,12 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     DisplayHintModalComponent,
     DisplayNewHintModalComponent,
     ExplorationFooterComponent,
-    ExplorationSummaryTileComponent,
     FeedbackPopupComponent,
     CheckpointCelebrationModalComponent,
     LearnerAnswerInfoCard,
     MultiSelectionFieldComponent,
     FilteredChoicesFieldComponent,
     PracticeTabComponent,
-    CollectionSummaryTileComponent,
     HintAndSolutionButtonsComponent,
     HintEditorComponent,
     InputResponsePairComponent,
@@ -537,7 +523,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     ScoreRingComponent,
     StateSkillEditorComponent,
     SelectSkillModalComponent,
-    SharingLinksComponent,
     ShareLessonModalComponent,
     SkillSelectorComponent,
     StorySummaryTileComponent,
@@ -554,8 +539,6 @@ import {LessonExitModalComponent} from 'pages/exploration-player-page/new-lesson
     EditThumbnailModalComponent,
     TopicsAndSkillsDashboardNavbarBreadcrumbComponent,
     TutorCardComponent,
-    UploadActivityModalComponent,
-    SummarizeNonnegativeNumberPipe,
     SavePendingChangesModalComponent,
     AddOrUpdateSolutionModalComponent,
     AddOutcomeModalComponent,

@@ -17,7 +17,9 @@
  */
 
 import {NgModule} from '@angular/core';
-import {SharedComponentsModule} from 'components/shared-component.module';
+import {BaseModule} from 'base-components/base.module';
+import {SummaryTilesModule} from 'components/summary-tile/summary-tile.module';
+import {TranslateModule} from '@ngx-translate/core';
 
 import {LibraryFooterComponent} from './library-footer/library-footer.component';
 import {LibraryPageRootComponent} from './library-page-root.component';
@@ -30,7 +32,9 @@ import {ClassroomCardComponent} from './classroom-card/classroom-card.component'
 @NgModule({
   imports: [
     CommonModule,
-    SharedComponentsModule,
+    BaseModule,
+    SummaryTilesModule,
+    TranslateModule,
     LibraryPageRoutingModule,
     NgbModule,
   ],

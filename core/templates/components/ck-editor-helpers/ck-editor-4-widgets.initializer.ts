@@ -92,7 +92,7 @@ export class CkEditorInitializerService {
     pageContextService: PageContextService,
     ngZone: NgZone
   ): void {
-    if (rteHelperService === undefined) {
+    if (rteHelperService === undefined || typeof CKEDITOR === 'undefined') {
       return;
     }
     ngZone.runOutsideAngular(() => {

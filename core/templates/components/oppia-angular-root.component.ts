@@ -83,7 +83,6 @@ import {ProfilePageBackendApiService} from 'pages/profile-page/profile-page-back
 import {RatingComputationService} from 'components/ratings/rating-computation/rating-computation.service';
 import {StoryViewerBackendApiService} from 'domain/story_viewer/story-viewer-backend-api.service';
 import {ServicesConstants} from 'services/services.constants';
-import 'third-party-imports/ckeditor.import';
 
 import {NoninteractiveCollapsible} from 'rich_text_components/Collapsible/directives/oppia-noninteractive-collapsible.component';
 import {NoninteractiveImage} from 'rich_text_components/Image/directives/oppia-noninteractive-image.component';

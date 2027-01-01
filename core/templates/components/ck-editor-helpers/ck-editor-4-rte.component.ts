@@ -57,7 +57,10 @@ import {PageContextService} from 'services/page-context.service';
 import {CkEditorCopyContentService} from './ck-editor-copy-content.service';
 import {InternetConnectivityService} from 'services/internet-connectivity.service';
 import {Subscription} from 'rxjs';
+import 'third-party-imports/ckeditor.import';
+import {HtmlEscaperService} from 'services/html-escaper.service';
 import {
+  CkEditorInitializerService,
   RteHelperService,
   RteComponentSpecs,
 } from './ck-editor-4-widgets.initializer';
@@ -638,6 +641,19 @@ export class CkEditor4RteComponent
 
     // Enable format headers in CKE editor for blog post editor rte.
     this.headersEnabled = this.pageContextService.isInBlogPostEditorPage();
+
+    // Register Oppia CKEditor widgets lazily once CKEditor has been loaded.
+    if (
+      OppiaAngularRootComponent.ngZone &&
+      OppiaAngularRootComponent.injector
+    ) {
+      CkEditorInitializerService.ckEditorInitializer(
+        this.rteHelperService,
+        OppiaAngularRootComponent.injector.get(HtmlEscaperService),
+        this.pageContextService,
+        OppiaAngularRootComponent.ngZone
+      );
+    }
 
     // Add external plugins.
     CKEDITOR.plugins.addExternal(

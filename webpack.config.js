@@ -49,5 +49,32 @@ module.exports = config => {
       }
     });
   }
+  // Keep heavy editor-only libraries (CKEditor4 and CodeMirror) in separate
+  // async chunks so pages that do not use them (such as Creator Dashboard and
+  // Community Library) do not download or evaluate them just because they
+  // share lightweight UI packages (e.g. ng-bootstrap, Angular Material).
+  if (config.optimization) {
+    config.optimization.splitChunks = config.optimization.splitChunks || {};
+    config.optimization.splitChunks.cacheGroups = {
+      ...(config.optimization.splitChunks.cacheGroups || {}),
+      ckeditor4Vendor: {
+        test: /[\\/]node_modules[\\/]ckeditor4[\\/]/,
+        name: 'ckeditor4-vendor',
+        chunks: 'async',
+        priority: 30,
+        enforce: true,
+        reuseExistingChunk: true,
+      },
+      codemirrorVendor: {
+        test: /[\\/]node_modules[\\/](codemirror|@ctrl[\\/]ngx-codemirror)[\\/]/,
+        name: 'codemirror-vendor',
+        chunks: 'async',
+        priority: 30,
+        enforce: true,
+        reuseExistingChunk: true,
+      },
+    };
+  }
+
   return config;
 };
