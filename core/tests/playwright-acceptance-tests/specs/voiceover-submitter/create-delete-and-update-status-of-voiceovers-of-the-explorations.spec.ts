@@ -295,7 +295,11 @@ test.describe('Voiceover Submitter', function () {
 
     // Stale voiceovers should count as incomplete.
     await voiceoverSubmitter.expectTranslationNumericalStatusToBe('1/7');
-    await voiceoverSubmitter.expectNodeWariningSignToBeVisible(true);
+    // The Translations-tab status graph is hidden on mobile, so check the
+    // graph warning sign on desktop only.
+    if (!voiceoverSubmitter.isViewportAtMobileWidth()) {
+      await voiceoverSubmitter.expectNodeWariningSignToBeVisible(true);
+    }
 
     // Mark the voiceover as up to date.
     await voiceoverSubmitter.toggleAudioNeedsUpdateButton();
